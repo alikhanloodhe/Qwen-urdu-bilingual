@@ -1,0 +1,25 @@
+# Raw data sources for CPT. Details, licences and checksums: docs/DATA_SOURCES.md
+# Paths are relative to the repository root.
+
+urdu:
+  a1_corpus:
+    path: data/raw/a1_corpus            # train.txt / val.txt / test.txt, <|endoftext|>-separated
+    format: eot_txt
+    role: main Urdu pool; val/test = Urdu perplexity sets
+  fineweb2_urd:
+    path: data/raw/fineweb2_urd/fineweb2_urd.jsonl
+    format: jsonl                        # field "text", plus url/dump/date metadata
+    role: newer, more varied Urdu web text
+  cc100_ur:
+    path: data/raw/cc100_ur/ur.txt
+    format: blankline_txt                # documents separated by blank lines
+    role: spare volume; must be decontaminated against a1 val/test
+
+english:
+  fineweb_edu:
+    path: data/raw/fineweb_edu/fineweb_edu.jsonl
+    format: jsonl
+    role: English replay pool + English held-out perplexity set
+
+seed: 417
+tokenizer: Qwen/Qwen2.5-0.5B

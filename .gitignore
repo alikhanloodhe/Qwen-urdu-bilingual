@@ -1,0 +1,28 @@
+# Data: large and mixed-rights; documented in docs/DATA_SOURCES.md
+data/**
+!data/README.md
+
+# Course material and Assignment 1 report (contains names and CMS IDs); keep private
+docs/reference/
+
+# Training outputs
+outputs/
+checkpoints/
+wandb/
+runs/
+*.safetensors
+*.bin
+*.pt
+
+# Python and environments
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Secrets and OS files
+.env
+*.env
+.DS_Store

@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "urdu-llm"
+version = "0.1.0"
+description = "Bilingual Urdu-English Qwen2.5-0.5B via continual pre-training and SFT (CS 417 group project)"
+requires-python = ">=3.10"  # Kaggle images ship Python 3.10/3.11; Mac uses 3.12
+# Runtime dependencies are pinned in requirements.txt, so Mac and Kaggle use identical versions.
+
+[tool.setuptools.packages.find]
+where = ["src"]

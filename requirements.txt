@@ -1,0 +1,10 @@
+# Shared by Mac and Kaggle. PyTorch is NOT listed: Kaggle ships a CUDA build, and on Mac install it separately.
+# Pinned to the versions installed in .venv on 2026-12-24.
+transformers==5.27.1
+tokenizers==0.23.3
+datasets==5.2.0
+huggingface_hub==2.8.0
+pyarrow
+
+# Added and pinned when the training and eval code is written:
+# accelerate, peft, trl, gradio, datasketch (MinHash dedup), fasttext/GlotLID (language ID)
