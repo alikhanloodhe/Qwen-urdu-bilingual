@@ -11,7 +11,7 @@ We then compare it with the base model and `Qwen2.5-0.5B-Instruct`. The brief is
 
 ```text
 configs/            Settings files, so experiments differ only in config, not code
-  data/             Source paths, cleaning thresholds, mix ratios
+  data/             Source paths (sources.yaml) and CPT mixes (mixes/*.yaml)
   cpt/  sft/  eval/ One file per run (main run, ablations, Mac debug run)
 src/urdu_llm/       All reusable code (importable package)
   data/             Normalize, clean, deduplicate, tokenize/pack, mix
@@ -23,12 +23,12 @@ notebooks/          Analysis notebooks (figures for the report) and kaggle/ runn
 data/               Not in git; see data/README.md
   raw/              Downloaded or collected sources, never edited
   interim/          Cleaned and deduplicated text per source
-  processed/        Final splits and tokenized, packed training files
+  processed/        Token pools (uint32) and mix indices: what goes to Kaggle
 outputs/            Not in git: checkpoints, logs, eval generations
 reports/            Technical report draft and figures/
 demo/               Gradio chat demo
 docs/               DATA_SOURCES.md and other project docs; reference/ (briefs, Assignment 1) is not in git
-tests/              Unit tests (normalizer, packing, mixing)
+tests/              Unit tests (python -m pytest tests/)
 ```
 
 **How the pieces fit:**
@@ -60,9 +60,9 @@ uv pip install -e .
 | Stage | Output | Status |
 |---|---|---|
 | 1a. Collect data | `data/raw/` (see [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)) | ✅ done |
-| 1b. Clean, deduplicate, decontaminate | `data/interim/` | ⏳ next |
-| 1c. Split, tokenize, pack, mix | `data/processed/` | ⏳ |
-| 2. CPT (full fine-tuning) on Kaggle | checkpoint in `outputs/` and on the HF Hub | ⏳ |
+| 1b. Clean, deduplicate, decontaminate | `data/interim/` (see [docs/DATA_PIPELINE.md](docs/DATA_PIPELINE.md)) | ✅ done |
+| 1c. Tokenize into pools, build mixes | `data/processed/` | ✅ done: 258.6M Urdu + 109M English tokens |
+| 2. CPT (full fine-tuning) on Kaggle | checkpoint in `outputs/` and on the HF Hub | ⏳ next |
 | 3. SFT (ChatML) | checkpoint | ⏳ |
 | 4. Evaluation and ablations (Urdu ratio; CPT→SFT vs SFT-only) | `reports/` | ⏳ |
 | 5. Report (4–6 pages) and Gradio demo | `reports/`, `demo/` | ⏳ |

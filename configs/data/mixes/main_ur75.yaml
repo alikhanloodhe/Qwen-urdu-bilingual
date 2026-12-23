@@ -1,0 +1,13 @@
+# Main CPT run: 75% Urdu / 25% English replay (Ibrahim et al. 2024: ~25% replay for a strong distribution shift).
+# Build: python scripts/data/build_mix.py configs/data/mixes/main_ur75.yaml
+name: main_ur75
+seed: 417
+seq_len: 1024
+total_tokens: 200000000
+languages:
+  urdu:
+    ratio: 0.75
+    pools: {ur_a1_train: null, ur_fw2_train: null}   # null = proportional to pool size
+  english:
+    ratio: 0.25
+    pools: {en_fwedu_train: null}

@@ -3,7 +3,7 @@
 Every dataset used for continual pre-training (CPT), with where it came from, its licence, the exact version and what it contains. Use this for the report's dataset section and the data card.
 
 - Token counts use the **Qwen2.5 tokenizer** (`Qwen/Qwen2.5-0.5B`) without special tokens.
-- All sizes are **raw**, before the project's cleaning and deduplication. Cleaned sizes get recorded in `data/processed/` manifests once that step runs.
+- All sizes are **raw**, before the project's cleaning and deduplication. For how the sources are cleaned and mixed, and the cleaned sizes (258.6M Urdu and 109.0M English training tokens), see [DATA_PIPELINE.md](DATA_PIPELINE.md).
 
 ## Summary
 
@@ -38,7 +38,7 @@ It combines four upstream sources:
 | CC-100 Urdu, the first ~91k documents of the file | https://data.statmt.org/cc-100/ | Common Crawl terms; underlying site rights vary; course-only | 87,284 | 291.4 MB |
 | COUNTER (news) | https://ucrel.lancs.ac.uk/textreuse/counter.php | CC BY-NC-SA 4.0, academic use | 571 | 1.1 MB |
 
-Known issues, measured 2026-12-23:
+Known issues in the raw release, measured 2026-12-23. The first three are fixed by our cleaning pass ([DATA_PIPELINE.md](DATA_PIPELINE.md)); the genre limitation remains:
 - **No near-duplicate removal**, and only a script-ratio check instead of real language ID.
 - **Long boilerplate lines remain:** BBC copyright footer, BBC cookie notice, the ہم سب disclaimer. 16,041 distinct lines appear in 5 or more documents, and 3,372 titles still carry site names.
 - **342 instances of the `و¿` encoding error** (should be `ؤ`).

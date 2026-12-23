@@ -8,9 +8,9 @@ There are three stages. Each one reads the previous stage and writes new files, 
 |---|---|---|
 | `raw/` | Data exactly as downloaded or collected | **Read-only.** Never edit; re-download with `scripts/data/download_hf_subset.py` |
 | `interim/` | Per-source cleaned text: normalized, boilerplate removed, language-filtered, deduplicated, decontaminated | Rebuildable from `raw/` with the cleaning scripts |
-| `processed/` | Final train/val/test splits; tokenized, packed `uint32` blocks; mixed CPT datasets | Rebuildable from `interim/`; this is what gets uploaded to Kaggle |
+| `processed/` | `pools/`: one tokenized `uint32` array per source and split; `mixes/`: block indices for each CPT mix | Rebuildable from `interim/`; this is what gets uploaded to Kaggle (as a **private** dataset) |
 
-Every output folder gets a `manifest.json` with its inputs, settings, seed, document and token counts, and SHA-256 checksums.
+The pipeline is described in [../docs/DATA_PIPELINE.md](../docs/DATA_PIPELINE.md). Every output folder gets a `manifest.json` with its inputs, settings, seed, document and token counts, and SHA-256 checksums.
 
 Current `raw/` contents:
 
@@ -19,4 +19,14 @@ raw/a1_corpus/      train.txt, val.txt, test.txt: the Assignment 1 Urdu corpus (
 raw/cc100_ur/       ur.txt: the full CC-100 Urdu release (documents separated by blank lines)
 raw/fineweb2_urd/   fineweb2_urd.jsonl + manifest.json: FineWeb-2 Urdu subset
 raw/fineweb_edu/    fineweb_edu.jsonl + manifest.json: FineWeb-Edu English subset
+```
+
+Built contents:
+
+```text
+interim/urdu/       train.jsonl (199,074 docs), val.jsonl (A1 val + 1% FineWeb-2), test.jsonl (A1 test)
+interim/english/    train.jsonl (107,761 docs), val.jsonl (1,088 docs)
+interim/audit/      cleaning_audit.json: removed boilerplate, near-duplicates, rejection samples
+processed/pools/    ur_a1_{train,val,test}, ur_fw2_{train,val}, en_fwedu_{train,val} (.bin + .idx.npy), 1.4 GB
+processed/mixes/    main_ur75, ablation_ur{50,75,90,100}: index.npy + manifest.json, 5.4 MB
 ```

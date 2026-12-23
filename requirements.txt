@@ -5,6 +5,10 @@ tokenizers==0.23.3
 datasets==5.2.0
 huggingface_hub==2.8.0
 pyarrow
+numpy>=1.26        # not pinned: Kaggle's preinstalled torch needs its own numpy
+xxhash==4.1.0      # MinHash shingle hashing
+pyyaml==6.0.5
+pytest==9.2.0
 
 # Added and pinned when the training and eval code is written:
-# accelerate, peft, trl, gradio, datasketch (MinHash dedup), fasttext/GlotLID (language ID)
+# accelerate, trl, gradio
