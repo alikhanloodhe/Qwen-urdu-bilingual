@@ -2,6 +2,7 @@
 # Pinned to the versions installed in .venv on 2026-12-24.
 transformers==5.27.1
 tokenizers==0.23.3
+accelerate==1.16.0   # required by the HF Trainer
 datasets==5.2.0
 huggingface_hub==2.8.0
 pyarrow
@@ -11,4 +12,4 @@ pyyaml==6.0.5
 pytest==9.2.0
 
 # Added and pinned when the training and eval code is written:
-# accelerate, trl, gradio
+# trl, gradio

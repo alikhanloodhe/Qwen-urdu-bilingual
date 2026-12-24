@@ -51,6 +51,13 @@ uv pip install -e .
 2. `pip install -r requirements.txt && pip install -e .`. Kaggle already provides PyTorch with CUDA.
 3. Attach the packed training data from `data/processed/` as a private Kaggle Dataset.
 
+The runner is [notebooks/kaggle/cpt_train.ipynb](notebooks/kaggle/cpt_train.ipynb). Set `TASK` and use *Save & Run All (Commit)*:
+- `stage1`: fp16 check, learning-rate probes, and stage 1.
+- `stage2`: the main run.
+- `ablation_urXX`: one ratio ablation.
+
+Runs stop cleanly after `MAX_HOURS` and resume in the next version. With the Kaggle CLI logged in (`kaggle auth login`), `python scripts/kaggle/push_kernel.py --task stage1 --dataset <user>/<slug>` pushes and starts the notebook.
+
 **Precision:**
 - T4/P100 GPUs have no bf16: keep fp32 master weights and train with fp16 mixed precision.
 - On the Mac (MPS), use bf16.
@@ -67,6 +74,17 @@ torchrun --nproc_per_node 2 scripts/cpt/train_cpt.py --config configs/cpt/main_u
 
 `--resume auto` continues from the newest checkpoint, so a run can span several 12-hour Kaggle sessions. Each run writes `metrics.jsonl`, `run_info.json` and `summary.json`.
 
+**With the Urdu-extended tokenizer** (the planned runs; see [docs/TOKENIZER.md](docs/TOKENIZER.md)), every machine uses the same configs and data in `data/processed_ur8k/`:
+
+```bash
+python scripts/cpt/train_cpt.py --config configs/cpt/ur8k_stage1_embed.yaml          # stage 1: new embeddings only
+python scripts/cpt/train_cpt.py --config configs/cpt/ur8k_stage2_main.yaml --resume auto   # stage 2: full CPT
+python scripts/cpt/train_cpt.py --config configs/cpt/ur8k_ablation_ur90.yaml \
+    --set model=<path to stage-1 final>                                                 # one ratio ablation
+```
+
+For a fair comparison across machines, keep the same commit, configs, data and seed. T4/P100 run fp16, while Ampere GPUs (e.g. RTX 4060) and Macs run bf16; record the precision of each run (it is in `run_info.json`).
+
 ## Workflow and status
 
 | Stage | Output | Status |
@@ -75,8 +93,8 @@ torchrun --nproc_per_node 2 scripts/cpt/train_cpt.py --config configs/cpt/main_u
 | 1b. Clean, deduplicate, decontaminate | `data/interim/` (see [docs/DATA_PIPELINE.md](docs/DATA_PIPELINE.md)) | ✅ done |
 | 1c. Tokenize into pools, build mixes | `data/processed/` | ✅ done: 258.6M Urdu + 109M English tokens |
 | 2a. CPT training code | `scripts/cpt/`, `src/urdu_llm/cpt/`, `configs/cpt/` | ✅ done: smoke, resume and precision checks pass on the Mac |
-| 2b. Urdu vocabulary extension for the Qwen tokenizer | extended tokenizer | ⏳ next |
-| 2c. CPT runs on Kaggle | checkpoint in `outputs/` and on the HF Hub | ⏳ |
+| 2b. Urdu vocabulary extension (+8,000 tokens: 3.12 → 1.34 tokens per Urdu word) | `tokenizer/qwen2.5-urdu-8k`, `data/processed_ur8k/` (see [docs/TOKENIZER.md](docs/TOKENIZER.md)) | ✅ built and tested; stage-1 LR probe on the Mac |
+| 2c. CPT runs: stage 1 (new embeddings only), stage 2 (full), ratio ablations | `notebooks/kaggle/cpt_train.ipynb`; checkpoints on the HF Hub | ⏳ next: T4 speed test |
 | 3. SFT (ChatML) | checkpoint | ⏳ |
 | 4. Evaluation and ablations (Urdu ratio; CPT→SFT vs SFT-only) | `reports/` | ⏳ |
 | 5. Report (4–6 pages) and Gradio demo | `reports/`, `demo/` | ⏳ |

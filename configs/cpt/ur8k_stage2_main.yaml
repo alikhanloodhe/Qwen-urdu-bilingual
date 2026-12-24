@@ -1,0 +1,10 @@
+# Stage 2 with the Urdu-extended tokenizer: full CPT starting from stage 1's model (already extended,
+# so no embeddings are re-initialised). Same optimisation settings as the base-tokenizer main run.
+base: base.yaml
+model: outputs/cpt/ur8k_stage1_embed/final   # on Kaggle: --set model=<stage-1 output>/final
+data_dir: data/processed_ur8k
+tokenizer: tokenizer/qwen2.5-urdu-8k
+mix: main_ur75_8k
+output_dir: outputs/cpt/ur8k_stage2_main
+eval_steps: 100
+save_steps: 100

@@ -7,6 +7,7 @@ Train pools are written in a seeded random document order, so any prefix is a ra
 Mixes (Stage 3) pick fixed-length blocks from these pools without copying them.
 
 Usage:  python scripts/data/tokenize_pools.py
+        python scripts/data/tokenize_pools.py --tokenizer tokenizer/qwen2.5-urdu-8k --out data/processed_ur8k/pools
 """
 import argparse
 import datetime as dt
@@ -50,12 +51,21 @@ def main():
     ap.add_argument("--sources", default="configs/data/sources.yaml")
     ap.add_argument("--interim", default="data/interim")
     ap.add_argument("--out", default="data/processed/pools")
+    ap.add_argument("--tokenizer", default=None,
+                    help="local tokenizer folder (e.g. the extended one); default: sources.yaml's Hub tokenizer")
     args = ap.parse_args()
     cfg = yaml.safe_load(open(args.sources))
-    seed, tok_name = cfg["seed"], cfg["tokenizer"]
-    tok = Tokenizer.from_pretrained(tok_name)
+    seed = cfg["seed"]
+    if args.tokenizer:
+        tok_name = args.tokenizer
+        tok_path = os.path.join(args.tokenizer, "tokenizer.json")
+        tok = Tokenizer.from_file(tok_path)
+        tok_revision = "sha256:" + sha256_file(tok_path)
+    else:
+        tok_name = cfg["tokenizer"]
+        tok = Tokenizer.from_pretrained(tok_name)
+        tok_revision = HfApi().model_info(tok_name).sha
     eos = tok.token_to_id("<|endoftext|>")
-    tok_revision = HfApi().model_info(tok_name).sha
     os.makedirs(args.out, exist_ok=True)
 
     groups = {}

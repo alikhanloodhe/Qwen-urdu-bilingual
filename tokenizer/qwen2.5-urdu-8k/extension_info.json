@@ -1,0 +1,14 @@
+{
+ "base": "Qwen/Qwen2.5-0.5B",
+ "base_revision": "060db6499f32faf8b98477b0a26969ef7d8b9987",
+ "merges_file": "outputs/tokenizer/urdu_merges.json",
+ "new_tokens": 8000,
+ "new_id_range": [
+  151665,
+  159664
+ ],
+ "vocab_size": 159665,
+ "source_files": [
+  "data/interim/urdu/train.jsonl"
+ ]
+}

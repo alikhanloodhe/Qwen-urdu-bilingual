@@ -1,0 +1,15 @@
+# Main CPT run with the Urdu-extended tokenizer (tokenizer/qwen2.5-urdu-8k): 75% Urdu / 25% English.
+# The 8k tokenizer packs the same Urdu text into 2.36x fewer tokens (109.8M Urdu train tokens in all),
+# so 140M tokens cover ~96% of the cleaned Urdu text once, versus 58% for the 200M-token base-tokenizer mix.
+# Build: python scripts/data/build_mix.py configs/data/mixes/main_ur75_8k.yaml --pools data/processed_ur8k/pools --out data/processed_ur8k/mixes
+name: main_ur75_8k
+seed: 417
+seq_len: 1024
+total_tokens: 140000000
+languages:
+  urdu:
+    ratio: 0.75
+    pools: {ur_a1_train: null, ur_fw2_train: null}   # null = proportional to pool size
+  english:
+    ratio: 0.25
+    pools: {en_fwedu_train: null}

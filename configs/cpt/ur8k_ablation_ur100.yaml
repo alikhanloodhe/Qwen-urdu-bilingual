@@ -1,0 +1,11 @@
+# Experiment 1 (Urdu ratio sweep) with the Urdu-extended tokenizer: 100% Urdu, 40M tokens -> 305 steps.
+# Starts from the shared stage-1 model (new embeddings trained, nothing else changed), so the runs
+# differ only in their data mix. Same hyperparameters as the main stage-2 run.
+base: base.yaml
+model: outputs/cpt/ur8k_stage1_embed/final   # on Kaggle / other machines: --set model=<stage-1 output>/final
+data_dir: data/processed_ur8k
+tokenizer: tokenizer/qwen2.5-urdu-8k
+mix: ablation_ur100
+output_dir: outputs/cpt/ur8k_ablation_ur100
+eval_steps: 50
+save_steps: 50

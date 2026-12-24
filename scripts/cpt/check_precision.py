@@ -6,6 +6,7 @@ are finite.
 
   python scripts/cpt/check_precision.py                       # auto device, fp32 vs fp16 vs bf16
   python scripts/cpt/check_precision.py --data_dir /kaggle/input/<dataset>
+  python scripts/cpt/check_precision.py --data_dir data/processed_ur8k --tokenizer tokenizer/qwen2.5-urdu-8k
 """
 import argparse
 import os
@@ -13,6 +14,9 @@ import os
 import torch
 from transformers import AutoModelForCausalLM
 
+from huggingface_hub import hf_hub_download
+
+from urdu_llm.cpt.vocab import extend_embeddings, load_tokenizer_json
 from urdu_llm.data.mix import PoolBlockDataset
 from urdu_llm.utils.device import detect_precision
 
@@ -23,9 +27,14 @@ def main():
     ap.add_argument("--data_dir", default="data/processed")
     ap.add_argument("--pools", nargs="+", default=["ur_a1_val", "en_fwedu_val"])
     ap.add_argument("--blocks", type=int, default=4)
+    ap.add_argument("--tokenizer", default=None, help="extended tokenizer the pools were built with")
     args = ap.parse_args()
     device = detect_precision()["device"]
-    model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.float32).to(device)
+    model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.float32)
+    if args.tokenizer:
+        print(extend_embeddings(model, load_tokenizer_json(hf_hub_download(args.model, "tokenizer.json")),
+                                load_tokenizer_json(args.tokenizer)))
+    model.to(device)
     model.config.use_cache = False
     dtypes = {"fp32": None, "fp16": torch.float16}
     if device != "cuda" or torch.cuda.is_bf16_supported(including_emulation=False):

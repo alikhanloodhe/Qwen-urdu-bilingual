@@ -7,8 +7,13 @@ The same code runs on the Mac (MPS, bf16) and on Kaggle (1-2 GPUs, fp16 on T4/P1
 Design (following Ibrahim et al. 2024, "Simple and Scalable Strategies to Continually Pre-train LLMs"):
 - the LR is re-warmed to its peak and re-decayed with a cosine schedule to `min_lr_ratio` of peak;
 - English replay comes from the mix itself (configs/data/mixes/), not from this script;
-- the train loss, and validation loss/perplexity on Urdu and English held-out pools, are logged to
-  <output_dir>/metrics.jsonl so the forgetting/adaptation trade-off can be plotted.
+- the train loss, and validation loss/perplexity/bits-per-byte on Urdu and English held-out pools,
+  are logged to <output_dir>/metrics.jsonl so the forgetting/adaptation trade-off can be plotted.
+  Bits per byte (bpb) is comparable across tokenizers; perplexity is not.
+
+Vocabulary extension (configs/cpt/*_ur8k*.yaml): with `tokenizer:` set to the extended tokenizer, a
+base model's embeddings are grown and mean-initialised (urdu_llm.cpt.vocab). Stage 1 sets
+`train_only_new_embeddings: true` (only the new rows learn); stage 2 starts from stage 1's `final/`.
 """
 import datetime as dt
 import json
@@ -22,8 +27,12 @@ import numpy as np
 import torch
 import transformers
 import yaml
-from transformers import (AutoModelForCausalLM, Trainer, TrainerCallback, TrainingArguments,
-                          default_data_collator)
+from huggingface_hub import hf_hub_download
+from transformers import (AutoModelForCausalLM, AutoTokenizer, Trainer, TrainerCallback,
+                          TrainingArguments, default_data_collator)
+
+from urdu_llm.cpt.vocab import (bytes_per_predicted_token, extend_embeddings,
+                                freeze_all_but_new_embeddings, load_tokenizer_json)
 
 from urdu_llm.data.mix import MixedBlockDataset, PoolBlockDataset
 from urdu_llm.utils.device import detect_precision
@@ -41,7 +50,13 @@ def load_config(path: str, overrides: list[str] = ()) -> dict:
         cfg = parent
     for item in overrides:
         key, value = item.split("=", 1)
-        cfg[key] = yaml.safe_load(value)
+        value = yaml.safe_load(value)
+        if isinstance(value, str):                 # YAML 1.1 reads "1e-3" as a string
+            try:
+                value = float(value)
+            except ValueError:
+                pass
+        cfg[key] = value
     return cfg
 
 
@@ -66,8 +81,9 @@ class CausalLMBlocks(torch.utils.data.Dataset):
 class MetricsLogger(TrainerCallback):
     """Appends every log event to metrics.jsonl with tokens seen and perplexities added."""
 
-    def __init__(self, path: str, tokens_per_step: int):
+    def __init__(self, path: str, tokens_per_step: int, bytes_per_token: dict | None = None):
         self.path, self.tokens_per_step = path, tokens_per_step
+        self.bytes_per_token = bytes_per_token or {}
         self.t0 = time.time()
 
     def on_log(self, args, state, control, logs=None, **kwargs):
@@ -78,8 +94,34 @@ class MetricsLogger(TrainerCallback):
         for k, v in list(logs.items()):
             if k.endswith("_loss") and isinstance(v, (int, float)) and v < 20:
                 rec[k[:-5] + "_ppl"] = round(math.exp(v), 3)
+            name = k[len("eval_"):-len("_loss")] if k.startswith("eval_") and k.endswith("_loss") else None
+            if name in self.bytes_per_token:
+                rec[f"eval_{name}_bpb"] = round(v / math.log(2) / self.bytes_per_token[name], 5)
         with open(self.path, "a") as f:
             f.write(json.dumps(rec) + "\n")
+
+
+class TimeBudget(TrainerCallback):
+    """Stops cleanly (with a checkpoint) once `hours` have passed, e.g. before Kaggle's 12-hour limit.
+
+    Rank 0's clock decides and is broadcast, so all DDP processes stop at the same step.
+    The run is then continued with `--resume auto`.
+    """
+
+    def __init__(self, hours: float):
+        self.limit, self.t0, self.stopped = hours * 3600, time.time(), False
+
+    def on_step_end(self, args, state, control, **kwargs):
+        flag = time.time() - self.t0 > self.limit
+        if torch.distributed.is_available() and torch.distributed.is_initialized():
+            t = torch.tensor([int(flag)], device=args.device)
+            torch.distributed.broadcast(t, src=0)
+            flag = bool(t.item())
+        if flag and state.global_step < state.max_steps:
+            control.should_save = True
+            control.should_training_stop = True
+            self.stopped = True
+        return control
 
 
 def git_commit() -> str | None:
@@ -125,6 +167,22 @@ def train(cfg: dict, resume: str | None = None) -> dict:
         attn_implementation=cfg.get("attn_implementation", "sdpa"))
     model.config.use_cache = False
 
+    # Tokenizer: the model's own, or an extended one (then grow + mean-initialise the embeddings).
+    tok_src = cfg.get("tokenizer") or cfg["model"]
+    tokenizer = AutoTokenizer.from_pretrained(tok_src)
+    tok_json = load_tokenizer_json(tok_src if os.path.isdir(tok_src) else
+                                   hf_hub_download(tok_src, "tokenizer.json", revision=cfg.get("model_revision")))
+    vocab_info = None
+    if cfg.get("tokenizer"):
+        base_tok = load_tokenizer_json(hf_hub_download(cfg.get("base_tokenizer", "Qwen/Qwen2.5-0.5B"),
+                                                       "tokenizer.json"))
+        vocab_info = extend_embeddings(model, base_tok, tok_json)
+    trainable = sum(p.numel() for p in model.parameters())
+    if cfg.get("train_only_new_embeddings"):
+        trainable = freeze_all_but_new_embeddings(model, model.config.urdu_vocab_extended_from)
+    bytes_per_token = {name: bytes_per_predicted_token(pools_dir, name, seq_len, cfg["eval_blocks"], tok_json)
+                       for name in cfg["eval_pools"]}
+
     args = TrainingArguments(
         output_dir=output_dir,
         max_steps=max_steps,
@@ -135,7 +193,8 @@ def train(cfg: dict, resume: str | None = None) -> dict:
         lr_scheduler_type="cosine_with_min_lr",
         lr_scheduler_kwargs={"min_lr_rate": cfg["min_lr_ratio"]},
         warmup_steps=max(1, round(cfg["warmup_ratio"] * max_steps)),
-        weight_decay=cfg["weight_decay"],
+        # no decay in the embeddings-only stage: AdamW's decoupled decay would shrink the frozen rows
+        weight_decay=0.0 if cfg.get("train_only_new_embeddings") else cfg["weight_decay"],
         adam_beta1=cfg["adam_beta1"], adam_beta2=cfg["adam_beta2"], adam_epsilon=1e-8,
         max_grad_norm=cfg["max_grad_norm"],
         optim=cfg.get("optim", "adamw_torch"),
@@ -147,7 +206,8 @@ def train(cfg: dict, resume: str | None = None) -> dict:
         eval_steps=cfg["eval_steps"],
         eval_on_start=cfg.get("eval_on_start", True),
         logging_steps=cfg["logging_steps"],
-        save_strategy="steps",
+        # probes (scripts/cpt/lr_probe.py) set save_checkpoints: false; HF otherwise saves at the last step
+        save_strategy="steps" if cfg.get("save_checkpoints", True) else "no",
         save_steps=cfg["save_steps"],
         save_total_limit=cfg["save_total_limit"],
         report_to="none",
@@ -166,6 +226,8 @@ def train(cfg: dict, resume: str | None = None) -> dict:
         "gradient_accumulation_steps": accum, "max_steps": max_steps,
         "tokens_per_step": tokens_per_step, "planned_tokens": max_steps * tokens_per_step,
         "mix_blocks": len(train_blocks), "parameters": sum(p.numel() for p in model.parameters()),
+        "trainable_parameters": trainable, "tokenizer": tok_src, "vocab_extension": vocab_info,
+        "eval_bytes_per_token": bytes_per_token,
         "versions": {"torch": torch.__version__, "transformers": transformers.__version__,
                      "python": platform.python_version()},
         "resumed_from": resume,
@@ -175,24 +237,40 @@ def train(cfg: dict, resume: str | None = None) -> dict:
         with open(os.path.join(output_dir, "run_info.json"), "w") as f:
             json.dump(run_info, f, indent=1)
         print(json.dumps({k: run_info[k] for k in ("hardware", "world_size", "max_steps",
-                                                   "gradient_accumulation_steps", "planned_tokens")}))
+                                                   "gradient_accumulation_steps", "planned_tokens",
+                                                   "trainable_parameters", "vocab_extension")}))
 
+    callbacks = [MetricsLogger(os.path.join(output_dir, "metrics.jsonl"), tokens_per_step, bytes_per_token)]
+    budget = TimeBudget(cfg["max_hours"]) if cfg.get("max_hours") else None
+    if budget:
+        callbacks.append(budget)
     trainer = Trainer(
         model=model, args=args,
         train_dataset=CausalLMBlocks(train_blocks), eval_dataset=eval_sets,
-        data_collator=default_data_collator,
-        callbacks=[MetricsLogger(os.path.join(output_dir, "metrics.jsonl"), tokens_per_step)],
+        data_collator=default_data_collator, processing_class=tokenizer,
+        callbacks=callbacks,
     )
     t0 = time.time()
     result = trainer.train(resume_from_checkpoint=resume)
+    if budget and budget.stopped:
+        partial = {"partial": True, "stopped_at_step": trainer.state.global_step, "max_steps": max_steps,
+                   "reason": f"max_hours={cfg['max_hours']} reached; continue with --resume auto"}
+        if rank0:
+            with open(os.path.join(output_dir, "summary.json"), "w") as f:
+                json.dump(partial, f, indent=1)
+            print(json.dumps(partial))
+        return partial
     final_eval = trainer.evaluate()
     if rank0:
-        trainer.save_model(os.path.join(output_dir, "final"))
+        if cfg.get("save_final", True):
+            trainer.save_model(os.path.join(output_dir, "final"))
         summary = {"train_runtime_s": round(time.time() - t0), "train_loss": result.training_loss,
                    "tokens_per_second": round(max_steps * tokens_per_step / (time.time() - t0)),
                    "final_eval": {k: v for k, v in final_eval.items() if k.endswith("_loss")},
                    "final_eval_ppl": {k[:-5] + "_ppl": round(math.exp(v), 3)
-                                      for k, v in final_eval.items() if k.endswith("_loss")}}
+                                      for k, v in final_eval.items() if k.endswith("_loss")},
+                   "final_eval_bpb": {f"eval_{n}_bpb": round(final_eval[f"eval_{n}_loss"] / math.log(2) / b, 5)
+                                      for n, b in bytes_per_token.items() if f"eval_{n}_loss" in final_eval}}
         with open(os.path.join(output_dir, "summary.json"), "w") as f:
             json.dump(summary, f, indent=1)
         return summary

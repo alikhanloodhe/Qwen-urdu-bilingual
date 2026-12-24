@@ -1,0 +1,15 @@
+# Stage 1 with the Urdu-extended tokenizer: train ONLY the 8,000 new embedding rows (tied input/output);
+# every original Qwen weight is frozen, so English cannot be forgotten in this stage.
+# New rows start as the mean of the Qwen sub-token rows they replace (urdu_llm.cpt.vocab).
+base: base.yaml
+data_dir: data/processed_ur8k
+tokenizer: tokenizer/qwen2.5-urdu-8k
+train_only_new_embeddings: true
+mix: main_ur75_8k
+max_steps: 150                   # 150 x 131k = ~20M tokens; set from the T4 speed test
+learning_rate: 1.0e-3            # embeddings-only stages use a higher LR than full CPT; tuned on the Mac
+warmup_ratio: 0.05
+micro_batch_size: 2              # micro-batch 4 was slower on the Mac (memory-bound); 2 is safe on a 16 GB T4
+eval_steps: 50
+save_steps: 50
+output_dir: outputs/cpt/ur8k_stage1_embed

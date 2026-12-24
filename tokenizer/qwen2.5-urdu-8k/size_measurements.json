@@ -1,0 +1,253 @@
+{
+ "merges": "outputs/tokenizer/urdu_merges.json",
+ "results": [
+  {
+   "new_tokens": 0,
+   "vocab_size": 151665,
+   "rarest_new_token_train_count": null,
+   "a1_test_raw": {
+    "tokens": 2190341,
+    "tokens_per_word": 3.1159315967445718,
+    "bytes_per_token": 2.6919634887901016,
+    "round_trip": true
+   },
+   "ur_a1_val": {
+    "tokens": 2089135,
+    "tokens_per_word": 3.107601752877581,
+    "bytes_per_token": 2.6944419580352634,
+    "round_trip": null
+   },
+   "ur_fw2_val": {
+    "tokens": 531070,
+    "tokens_per_word": 3.116992117573175,
+    "bytes_per_token": 2.6897339333797805,
+    "round_trip": true
+   },
+   "en_fwedu_val": {
+    "tokens": 1211401,
+    "tokens_per_word": 1.328944842362084,
+    "bytes_per_token": 4.647854839149051,
+    "round_trip": null
+   },
+   "english_identical": true,
+   "english_docs_changed": 0
+  },
+  {
+   "new_tokens": 2000,
+   "vocab_size": 153665,
+   "rarest_new_token_train_count": 9748,
+   "a1_test_raw": {
+    "tokens": 1129416,
+    "tokens_per_word": 1.606682703866141,
+    "bytes_per_token": 5.220678651621723,
+    "round_trip": true
+   },
+   "ur_a1_val": {
+    "tokens": 1071813,
+    "tokens_per_word": 1.5943287329717701,
+    "bytes_per_token": 5.2518984188473175,
+    "round_trip": null
+   },
+   "ur_fw2_val": {
+    "tokens": 262954,
+    "tokens_per_word": 1.5433474782690355,
+    "bytes_per_token": 5.432269522425976,
+    "round_trip": true
+   },
+   "en_fwedu_val": {
+    "tokens": 1211382,
+    "tokens_per_word": 1.3289239987669368,
+    "bytes_per_token": 4.6479277387314655,
+    "round_trip": null
+   },
+   "english_identical": true,
+   "english_docs_changed": 1
+  },
+  {
+   "new_tokens": 4000,
+   "vocab_size": 155665,
+   "rarest_new_token_train_count": 4025,
+   "a1_test_raw": {
+    "tokens": 1022062,
+    "tokens_per_word": 1.4539632320410159,
+    "bytes_per_token": 5.769041408446846,
+    "round_trip": true
+   },
+   "ur_a1_val": {
+    "tokens": 970346,
+    "tokens_per_word": 1.443395917687344,
+    "bytes_per_token": 5.8010781721159255,
+    "round_trip": null
+   },
+   "ur_fw2_val": {
+    "tokens": 236764,
+    "tokens_per_word": 1.3896313512815546,
+    "bytes_per_token": 6.033168049196669,
+    "round_trip": true
+   },
+   "en_fwedu_val": {
+    "tokens": 1211379,
+    "tokens_per_word": 1.328920707672966,
+    "bytes_per_token": 4.647939249400889,
+    "round_trip": null
+   },
+   "english_identical": true,
+   "english_docs_changed": 1
+  },
+  {
+   "new_tokens": 8000,
+   "vocab_size": 159665,
+   "rarest_new_token_train_count": 1404,
+   "a1_test_raw": {
+    "tokens": 941836,
+    "tokens_per_word": 1.3398354645927373,
+    "bytes_per_token": 6.260450864057012,
+    "round_trip": true
+   },
+   "ur_a1_val": {
+    "tokens": 893794,
+    "tokens_per_word": 1.3295243251927065,
+    "bytes_per_token": 6.297931066890134,
+    "round_trip": null
+   },
+   "ur_fw2_val": {
+    "tokens": 217048,
+    "tokens_per_word": 1.2739128648483675,
+    "bytes_per_token": 6.581203236150529,
+    "round_trip": true
+   },
+   "en_fwedu_val": {
+    "tokens": 1211378,
+    "tokens_per_word": 1.3289196106416425,
+    "bytes_per_token": 4.647943086303367,
+    "round_trip": null
+   },
+   "english_identical": true,
+   "english_docs_changed": 1
+  },
+  {
+   "new_tokens": 12000,
+   "vocab_size": 163665,
+   "rarest_new_token_train_count": 700,
+   "a1_test_raw": {
+    "tokens": 907538,
+    "tokens_per_word": 1.2910438737376395,
+    "bytes_per_token": 6.497048057491807,
+    "round_trip": true
+   },
+   "ur_a1_val": {
+    "tokens": 862071,
+    "tokens_per_word": 1.282336158603886,
+    "bytes_per_token": 6.529686069940875,
+    "round_trip": null
+   },
+   "ur_fw2_val": {
+    "tokens": 209009,
+    "tokens_per_word": 1.2267298199895527,
+    "bytes_per_token": 6.83433249285916,
+    "round_trip": true
+   },
+   "en_fwedu_val": {
+    "tokens": 1211378,
+    "tokens_per_word": 1.3289196106416425,
+    "bytes_per_token": 4.647943086303367,
+    "round_trip": null
+   },
+   "english_identical": true,
+   "english_docs_changed": 1
+  },
+  {
+   "new_tokens": 16000,
+   "vocab_size": 167665,
+   "rarest_new_token_train_count": 421,
+   "a1_test_raw": {
+    "tokens": 888888,
+    "tokens_per_word": 1.264512788267712,
+    "bytes_per_token": 6.633364383364383,
+    "round_trip": true
+   },
+   "ur_a1_val": {
+    "tokens": 844397,
+    "tokens_per_word": 1.2560459698988198,
+    "bytes_per_token": 6.666358359871008,
+    "round_trip": null
+   },
+   "ur_fw2_val": {
+    "tokens": 204725,
+    "tokens_per_word": 1.2015858761936624,
+    "bytes_per_token": 6.977345219196483,
+    "round_trip": true
+   },
+   "en_fwedu_val": {
+    "tokens": 1211378,
+    "tokens_per_word": 1.3289196106416425,
+    "bytes_per_token": 4.647943086303367,
+    "round_trip": null
+   },
+   "english_identical": true,
+   "english_docs_changed": 1
+  },
+  {
+   "new_tokens": 24000,
+   "vocab_size": 175665,
+   "rarest_new_token_train_count": 196,
+   "a1_test_raw": {
+    "tokens": 868768,
+    "tokens_per_word": 1.2358905126829969,
+    "bytes_per_token": 6.786988010608126,
+    "round_trip": true
+   },
+   "ur_a1_val": {
+    "tokens": 825758,
+    "tokens_per_word": 1.2283203374854597,
+    "bytes_per_token": 6.816831323462806,
+    "round_trip": null
+   },
+   "ur_fw2_val": {
+    "tokens": 200091,
+    "tokens_per_word": 1.174387688623598,
+    "bytes_per_token": 7.138936783763388,
+    "round_trip": true
+   },
+   "en_fwedu_val": {
+    "tokens": 1211377,
+    "tokens_per_word": 1.3289185136103192,
+    "bytes_per_token": 4.647946923212179,
+    "round_trip": null
+   },
+   "english_identical": true,
+   "english_docs_changed": 1
+  },
+  {
+   "new_tokens": 32000,
+   "vocab_size": 183665,
+   "rarest_new_token_train_count": 113,
+   "a1_test_raw": {
+    "tokens": 858539,
+    "tokens_per_word": 1.2213389591563542,
+    "bytes_per_token": 6.867851081896105,
+    "round_trip": true
+   },
+   "ur_a1_val": {
+    "tokens": 815909,
+    "tokens_per_word": 1.2136698866222597,
+    "bytes_per_token": 6.899118651712385,
+    "round_trip": null
+   },
+   "ur_fw2_val": {
+    "tokens": 197803,
+    "tokens_per_word": 1.160958803608426,
+    "bytes_per_token": 7.221513323862631,
+    "round_trip": true
+   },
+   "en_fwedu_val": {
+    "tokens": 1211376,
+    "tokens_per_word": 1.3289174165789956,
+    "bytes_per_token": 4.647950760127326,
+    "round_trip": null
+   },
+   "english_identical": true,
+   "english_docs_changed": 1
+  }
+ ]
+}
