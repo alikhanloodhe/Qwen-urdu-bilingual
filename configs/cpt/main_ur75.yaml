@@ -1,0 +1,6 @@
+# Main CPT run: 200M tokens, 75% Urdu / 25% English replay -> 1,525 steps of 131k tokens.
+base: base.yaml
+mix: main_ur75
+output_dir: outputs/cpt/main_ur75
+eval_steps: 100
+save_steps: 100

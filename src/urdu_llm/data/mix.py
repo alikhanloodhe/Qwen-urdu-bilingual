@@ -96,6 +96,21 @@ def build_mix(cfg: dict, pools_dir: str, out_dir: str) -> dict:
     return manifest
 
 
+class _LazyPools:
+    """Opens pool memmaps on first use in each process, so DataLoader workers never pickle them."""
+
+    def __init__(self, pools_dir: str, names):
+        self.pools_dir, self.names, self._pools = pools_dir, list(names), None
+
+    def __getitem__(self, pid: int) -> np.ndarray:
+        if self._pools is None:
+            self._pools = [load_pool(self.pools_dir, n) for n in self.names]
+        return self._pools[pid]
+
+    def __getstate__(self):
+        return {"pools_dir": self.pools_dir, "names": self.names, "_pools": None}
+
+
 class MixedBlockDataset:
     """Map-style dataset over a built mix: item i is an int64 array of `seq_len` token ids.
 
@@ -108,8 +123,7 @@ class MixedBlockDataset:
             m = json.load(f)
         self.seq_len = m["seq_len"]
         self.pool_names = m["pools"]
-        pools_dir = pools_dir or m["pools_dir"]
-        self.pools = [load_pool(pools_dir, p) for p in self.pool_names]
+        self.pools = _LazyPools(pools_dir or m["pools_dir"], self.pool_names)
         self.index = np.load(os.path.join(mix_dir, "index.npy"))
 
     def __len__(self):
@@ -118,19 +132,23 @@ class MixedBlockDataset:
     def __getitem__(self, i):
         pid, block = self.index[i]
         start = int(block) * self.seq_len
-        return np.asarray(self.pools[pid][start:start + self.seq_len], dtype=np.int64)
+        return np.asarray(self.pools[int(pid)][start:start + self.seq_len], dtype=np.int64)
 
 
 class PoolBlockDataset:
-    """All consecutive blocks of one pool, in order: for perplexity on val/test pools."""
+    """Consecutive blocks of one pool, in order: for perplexity on val/test pools."""
 
-    def __init__(self, pools_dir: str, name: str, seq_len: int):
-        self.pool = load_pool(pools_dir, name)
+    def __init__(self, pools_dir: str, name: str, seq_len: int, max_blocks: int | None = None):
+        self.pools = _LazyPools(pools_dir, [name])
         self.seq_len = seq_len
+        n = len(load_pool(pools_dir, name)) // seq_len
+        self.n = min(n, max_blocks) if max_blocks else n
 
     def __len__(self):
-        return len(self.pool) // self.seq_len
+        return self.n
 
     def __getitem__(self, i):
+        if not 0 <= i < self.n:
+            raise IndexError(i)
         s = i * self.seq_len
-        return np.asarray(self.pool[s:s + self.seq_len], dtype=np.int64)
+        return np.asarray(self.pools[0][s:s + self.seq_len], dtype=np.int64)

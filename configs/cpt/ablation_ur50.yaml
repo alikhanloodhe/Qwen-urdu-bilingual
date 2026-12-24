@@ -1,0 +1,6 @@
+# Experiment 1 (Urdu ratio sweep): 50% Urdu, 40M tokens -> 305 steps. Same hyperparameters as main.
+base: base.yaml
+mix: ablation_ur50
+output_dir: outputs/cpt/ablation_ur50
+eval_steps: 50
+save_steps: 50

@@ -1,0 +1,34 @@
+# Shared CPT settings. Run configs set `base: base.yaml` and override what differs.
+# Values follow Ibrahim et al. 2024 (re-warm + cosine re-decay, ~25% replay in the mix).
+model: Qwen/Qwen2.5-0.5B
+model_revision: null              # pin to a commit sha for the final runs
+data_dir: data/processed          # holds pools/ and mixes/; on Kaggle: /kaggle/input/<dataset>
+seed: 417
+
+# Optimisation: full fine-tuning, fp32 master weights; precision auto-detected
+# (fp16 on Kaggle T4/P100, bf16 on Mac/Ampere). Override with precision: fp16|bf16|fp32.
+precision: null
+learning_rate: 5.0e-5
+min_lr_ratio: 0.1                 # cosine decays to 10% of peak
+warmup_ratio: 0.05                # main: 76 steps, ablations: 15 steps (~2M tokens); shorter warmup spiked the loss in the Mac smoke test
+weight_decay: 0.1
+adam_beta1: 0.9
+adam_beta2: 0.95
+max_grad_norm: 1.0
+optim: adamw_torch
+global_batch_size: 128            # sequences per optimizer step = 131k tokens at seq_len 1024
+micro_batch_size: 2               # per GPU; Qwen's 152k-vocab logits cost ~0.6 GB per sequence (fp32), so keep this small on 16 GB GPUs
+gradient_checkpointing: true
+attn_implementation: sdpa
+dataloader_num_workers: 2
+
+# Evaluation on held-out pools (first eval_blocks x 1024 tokens of each)
+eval_pools: [ur_a1_val, ur_fw2_val, en_fwedu_val]
+eval_blocks: 128
+eval_batch_size: 4
+eval_steps: 100
+logging_steps: 10
+
+# Checkpoints (each ~6 GB with optimizer state; Kaggle /kaggle/working holds 20 GB)
+save_steps: 100
+save_total_limit: 1

@@ -54,6 +54,18 @@ uv pip install -e .
 **Precision:**
 - T4/P100 GPUs have no bf16: keep fp32 master weights and train with fp16 mixed precision.
 - On the Mac (MPS), use bf16.
+- `python scripts/cpt/check_precision.py` compares fp32, fp16 and bf16 losses on real data; run it once on a new GPU type.
+
+**Run CPT:**
+
+```bash
+python scripts/cpt/train_cpt.py --config configs/cpt/mac_smoke.yaml          # 20-step Mac check
+python scripts/cpt/train_cpt.py --config configs/cpt/main_ur75.yaml --resume auto
+torchrun --nproc_per_node 2 scripts/cpt/train_cpt.py --config configs/cpt/main_ur75.yaml \
+    --set data_dir=/kaggle/input/<dataset> output_dir=/kaggle/working/cpt_main   # Kaggle 2xT4
+```
+
+`--resume auto` continues from the newest checkpoint, so a run can span several 12-hour Kaggle sessions. Each run writes `metrics.jsonl`, `run_info.json` and `summary.json`.
 
 ## Workflow and status
 
@@ -62,7 +74,9 @@ uv pip install -e .
 | 1a. Collect data | `data/raw/` (see [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)) | ✅ done |
 | 1b. Clean, deduplicate, decontaminate | `data/interim/` (see [docs/DATA_PIPELINE.md](docs/DATA_PIPELINE.md)) | ✅ done |
 | 1c. Tokenize into pools, build mixes | `data/processed/` | ✅ done: 258.6M Urdu + 109M English tokens |
-| 2. CPT (full fine-tuning) on Kaggle | checkpoint in `outputs/` and on the HF Hub | ⏳ next |
+| 2a. CPT training code | `scripts/cpt/`, `src/urdu_llm/cpt/`, `configs/cpt/` | ✅ done: smoke, resume and precision checks pass on the Mac |
+| 2b. Urdu vocabulary extension for the Qwen tokenizer | extended tokenizer | ⏳ next |
+| 2c. CPT runs on Kaggle | checkpoint in `outputs/` and on the HF Hub | ⏳ |
 | 3. SFT (ChatML) | checkpoint | ⏳ |
 | 4. Evaluation and ablations (Urdu ratio; CPT→SFT vs SFT-only) | `reports/` | ⏳ |
 | 5. Report (4–6 pages) and Gradio demo | `reports/`, `demo/` | ⏳ |

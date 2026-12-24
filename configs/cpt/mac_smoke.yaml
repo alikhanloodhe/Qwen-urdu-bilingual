@@ -1,0 +1,16 @@
+# Mac smoke test: a few real optimizer steps on the 75% ablation mix to check the whole loop
+# (loading, precision, loss going down, eval, checkpoint, resume). Not a real experiment.
+base: base.yaml
+mix: ablation_ur75
+output_dir: outputs/cpt/mac_smoke
+max_steps: 20
+global_batch_size: 8
+micro_batch_size: 1
+warmup_ratio: 0.1
+eval_blocks: 16
+eval_batch_size: 2
+eval_steps: 10
+logging_steps: 1
+save_steps: 10
+save_total_limit: 1
+dataloader_num_workers: 0
