@@ -197,7 +197,9 @@ def train(cfg: dict, resume: str | None = None) -> dict:
         weight_decay=0.0 if cfg.get("train_only_new_embeddings") else cfg["weight_decay"],
         adam_beta1=cfg["adam_beta1"], adam_beta2=cfg["adam_beta2"], adam_epsilon=1e-8,
         max_grad_norm=cfg["max_grad_norm"],
-        optim=cfg.get("optim", "adamw_torch"),
+        # Fused AdamW on CUDA: same update, no foreach temporaries the size of the model (T4 memory).
+        optim=("adamw_torch_fused" if hw["device"] == "cuda" and cfg.get("optim", "adamw_torch") == "adamw_torch"
+               else cfg.get("optim", "adamw_torch")),
         bf16=hw["precision"] == "bf16",
         fp16=hw["precision"] == "fp16",
         gradient_checkpointing=cfg["gradient_checkpointing"],
