@@ -1,0 +1,37 @@
+# Shared SFT settings. Run configs set `base: base.yaml` and override what differs.
+# Both Experiment 2 runs (cpt_sft.yaml, sft_only.yaml) use exactly these values; only the start model
+# and its tokenizer differ. Choices are explained in docs/SFT_DATA.md.
+model: Qwen/Qwen2.5-0.5B
+tokenizer: null                   # null = the model's own tokenizer
+model_revision: null
+data_dir: data/sft                # built by scripts/data/build_sft_mix.py
+mix: sft_mix_v2
+system_prompt: "You are a helpful assistant."
+max_len: 1024                     # the builder already keeps only examples that fit Qwen's own tokenizer
+seed: 417
+precision: null                   # auto: fp16 on T4, bf16 on Mac
+
+# Optimisation: full fine-tuning. LR = CPT stage 2's probe winner (2e-5), chosen by the team to save
+# GPU time; raise to 5e-5 only if the chat format is not learned after epoch 1.
+epochs: 2
+learning_rate: 2.0e-5
+min_lr_ratio: 0.1
+warmup_ratio: 0.03
+weight_decay: 0.0
+adam_beta1: 0.9
+adam_beta2: 0.95
+max_grad_norm: 1.0
+optim: adamw_torch
+global_batch_size: 64             # examples per optimizer step (~561 steps per epoch)
+micro_batch_size: 2               # per GPU; 2 x 1024 tokens is what fits a T4 with the 159k-row vocabulary
+gradient_checkpointing: true
+attn_implementation: sdpa
+dataloader_num_workers: 2
+
+# Validation: all held-out Urdu and English examples, every eval_steps
+eval_examples: null
+eval_batch_size: 4
+eval_steps: 200
+logging_steps: 10
+save_steps: 200
+save_total_limit: 1

@@ -1,0 +1,75 @@
+# SFT data mix: which instruction datasets, at which pinned revision, and how many examples of each.
+# Built by scripts/data/build_sft_mix.py into data/sft/<name>/ (train.jsonl, val.jsonl, manifest.json).
+# Reasons for each choice: docs/SFT_DATA.md.
+name: sft_mix_v2
+seed: 417
+system_prompt: "You are a helpful assistant."
+# Every kept example must fit in max_tokens under the *base* Qwen tokenizer (the stricter one: about
+# 3.1 tokens per Urdu word vs 1.3 with our extended tokenizer), so the CPT->SFT and SFT-only runs
+# train on exactly the same examples.
+max_tokens: 1024
+length_tokenizer: Qwen/Qwen2.5-0.5B
+val_fraction: 0.03          # per source, at most val_max examples
+val_max: 300
+
+sources:
+  urdu_instruct:
+    repo: large-traversaal/urdu-instruct
+    revision: ef3bd1c37d13702335f57801d459f8c3818152c7
+    file: data/train-00000-of-00001.parquet
+    language: ur
+    # Per-category caps. The 9,002 "ethics" rows are short refusals; taking them all would teach
+    # over-refusal, so they are capped hardest.
+    category_caps: {translation: 3000, qa: 3500, generation: 3500, reasoning: 2000,
+                    classification: 1000, sentiment: 1000, ethics: 1000}
+  urdu_alpaca:
+    repo: Telugu-LLM-Labs/urdu_alpaca_yahma_cleaned_filtered
+    revision: 8190094e2c521f4738bc4a011125ca69d031e245
+    file: data/train-00000-of-00001.parquet
+    language: ur
+    n: 6000
+  # --- multi-turn (about 10% of the mix): the model must use the earlier turns to answer ---
+  language_switch:          # answer in Urdu, then "now in English" (or the reverse); the 2nd reply is
+    repo: Telugu-LLM-Labs/urdu_alpaca_yahma_cleaned_filtered   # the real parallel text of the same item
+    revision: 8190094e2c521f4738bc4a011125ca69d031e245
+    file: data/train-00000-of-00001.parquet
+    language: mixed
+    n: 2000
+  aya_urdu:
+    repo: CohereLabs/aya_dataset
+    revision: f9ea04583f02a8f86404ff6c58bf75fe637df8a2
+    file: data/train-00000-of-00001.parquet
+    language: ur
+    n: all                  # 654 rows labelled Urdu; Pashto rows are dropped
+  xlsum_urdu:
+    repo: csebuetnlp/xlsum
+    revision: 30fece425f9a3866e04321773ca7a80056d55ca6
+    file: data/urdu_XLSum_v2.0.tar.bz2
+    split: train            # val/test splits are reserved for evaluation (LLM-as-a-Judge prompts)
+    language: ur
+    n: 1500
+  xlsum_headline:           # summary, then "make it shorter": the 2nd reply is the article's real headline
+    repo: csebuetnlp/xlsum
+    revision: 30fece425f9a3866e04321773ca7a80056d55ca6
+    file: data/urdu_XLSum_v2.0.tar.bz2
+    split: train
+    language: ur
+    n: 500
+  oasst_en:                 # human-written English conversations, top-ranked reply at every turn
+    repo: OpenAssistant/oasst_top1_2023-08-25
+    revision: 745b4a3d123f65ab0cac34a84a0528f6d2b67d1e
+    file: oasst_top1_2023-08-25_train.jsonl
+    language: en
+    n: 1500
+  dolly:
+    repo: databricks/databricks-dolly-15k
+    revision: bdd27f4d94b9c1f951818a7da7fd7aeea5dbff1a
+    file: databricks-dolly-15k.jsonl
+    language: en
+    n: 6000
+  alpaca_cleaned:
+    repo: yahma/alpaca-cleaned
+    revision: 12567cabf869d7c92e573c7c783905fc160e9639
+    file: alpaca_data_cleaned.json
+    language: en
+    n: 8000                 # only items not already used (in Urdu or as a language switch) above; keep last

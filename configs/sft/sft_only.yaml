@@ -1,0 +1,4 @@
+# Experiment 2, arm B: SFT directly on the untouched base model with Qwen's own tokenizer.
+base: base.yaml
+model: Qwen/Qwen2.5-0.5B
+output_dir: outputs/sft/sft_only

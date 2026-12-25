@@ -267,7 +267,9 @@ def train(cfg: dict, resume: str | None = None) -> dict:
         if cfg.get("save_final", True):
             trainer.save_model(os.path.join(output_dir, "final"))
         summary = {"train_runtime_s": round(time.time() - t0), "train_loss": result.training_loss,
-                   "tokens_per_second": round(max_steps * tokens_per_step / (time.time() - t0)),
+                   # only the steps run in this session (a resumed run starts mid-way)
+                   "tokens_per_second": round((max_steps - (int(resume.rsplit("-", 1)[-1]) if resume else 0))
+                                              * tokens_per_step / (time.time() - t0)),
                    "final_eval": {k: v for k, v in final_eval.items() if k.endswith("_loss")},
                    "final_eval_ppl": {k[:-5] + "_ppl": round(math.exp(v), 3)
                                       for k, v in final_eval.items() if k.endswith("_loss")},

@@ -1,0 +1,13 @@
+# A few steps on the Mac to check the SFT code end to end (masking, eval, save, samples).
+base: base.yaml
+model: Qwen/Qwen2.5-0.5B
+output_dir: outputs/sft/mac_smoke
+max_train_examples: 64
+max_steps: 4
+global_batch_size: 8
+micro_batch_size: 2
+eval_examples: 16
+eval_steps: 2
+save_checkpoints: false
+save_final: false
+dataloader_num_workers: 0

@@ -46,7 +46,7 @@ uv pip install -r requirements.txt torch
 uv pip install -e .
 ```
 
-**Kaggle** (main CPT runs): in a notebook from `notebooks/kaggle/`:
+**Kaggle** (main CPT and SFT runs): in a notebook from `notebooks/kaggle/`:
 1. Get this repo onto Kaggle, either with `git clone` (needs internet enabled and a GitHub token in Kaggle Secrets if the repo is private) or by uploading it as a Kaggle Dataset.
 2. `pip install -r requirements.txt && pip install -e .`. Kaggle already provides PyTorch with CUDA.
 3. Attach the packed training data from `data/processed/` as a private Kaggle Dataset.
@@ -85,6 +85,17 @@ python scripts/cpt/train_cpt.py --config configs/cpt/ur8k_ablation_ur90.yaml \
 
 For a fair comparison across machines, keep the same commit, configs, data and seed. T4/P100 run fp16, while Ampere GPUs (e.g. RTX 4060) and Macs run bf16; record the precision of each run (it is in `run_info.json`).
 
+**Run SFT** (data, filters and reasons: [docs/SFT_DATA.md](docs/SFT_DATA.md)):
+
+```bash
+python scripts/data/build_sft_mix.py                                   # downloads the 7 datasets, builds data/sft/sft_mix_v2
+python scripts/sft/train_sft.py --config configs/sft/mac_smoke.yaml    # 4-step Mac check
+python scripts/sft/train_sft.py --config configs/sft/cpt_sft.yaml      # Experiment 2, arm A: CPT -> SFT
+python scripts/sft/train_sft.py --config configs/sft/sft_only.yaml     # Experiment 2, arm B: SFT on the base model
+```
+
+On Kaggle, [notebooks/kaggle/sft_train.ipynb](notebooks/kaggle/sft_train.ipynb) builds the mix and trains both arms in one session: `python scripts/kaggle/push_kernel.py --task sft_both --user <user> --after stage2`. Each run writes `metrics.jsonl` (Urdu, English and multi-turn validation loss and bits per byte), `summary.json`, `samples.json` (replies to 10 fixed prompts, 2 of them follow-ups) and `final/`.
+
 ## Workflow and status
 
 | Stage | Output | Status |
@@ -93,9 +104,9 @@ For a fair comparison across machines, keep the same commit, configs, data and s
 | 1b. Clean, deduplicate, decontaminate | `data/interim/` (see [docs/DATA_PIPELINE.md](docs/DATA_PIPELINE.md)) | ✅ done |
 | 1c. Tokenize into pools, build mixes | `data/processed/` | ✅ done: 258.6M Urdu + 109M English tokens |
 | 2a. CPT training code | `scripts/cpt/`, `src/urdu_llm/cpt/`, `configs/cpt/` | ✅ done: smoke, resume and precision checks pass on the Mac |
-| 2b. Urdu vocabulary extension (+8,000 tokens: 3.12 → 1.34 tokens per Urdu word) | `tokenizer/qwen2.5-urdu-8k`, `data/processed_ur8k/` (see [docs/TOKENIZER.md](docs/TOKENIZER.md)) | ✅ built and tested; stage-1 LR probe on the Mac |
-| 2c. CPT runs: stage 1 (new embeddings only), stage 2 (full), ratio ablations | `notebooks/kaggle/cpt_train.ipynb`; checkpoints on the HF Hub | ⏳ next: T4 speed test |
-| 3. SFT (ChatML) | checkpoint | ⏳ |
+| 2b. Urdu vocabulary extension (+8,000 tokens: 3.12 → 1.34 tokens per Urdu word) | `tokenizer/qwen2.5-urdu-8k`, `data/processed_ur8k/` (see [docs/TOKENIZER.md](docs/TOKENIZER.md)) | ✅ done |
+| 2c. CPT runs: stage 1 (new embeddings only), stage 2 (full), ratio ablations | `notebooks/kaggle/cpt_train.ipynb` (Kaggle notebooks `urdu-cpt-stage1`, `urdu-cpt-stage2`) | ✅ stage 1 and stage 2 done (Urdu A1 val 1.44 → 0.743 bits per byte; English loss +0.2%); ⏳ ratio ablations |
+| 3. SFT (ChatML): data mix, training code, Kaggle runner | `data/sft/`, `scripts/sft/`, `src/urdu_llm/sft/`, `configs/sft/` (see [docs/SFT_DATA.md](docs/SFT_DATA.md)) | ✅ mix built (39,780 examples incl. 3,880 multi-turn; 53% Urdu replies), code tested on the Mac; ⏳ Kaggle runs |
 | 4. Evaluation and ablations (Urdu ratio; CPT→SFT vs SFT-only) | `reports/` | ⏳ |
 | 5. Report (4–6 pages) and Gradio demo | `reports/`, `demo/` | ⏳ |
 

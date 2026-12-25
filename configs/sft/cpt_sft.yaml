@@ -1,0 +1,6 @@
+# Experiment 2, arm A: SFT on top of the finished CPT model (8k-extended Urdu tokenizer).
+# On Kaggle the notebook sets model= to the urdu-cpt-stage2 output.
+base: base.yaml
+model: outputs/cpt/ur8k_stage2_main/final
+tokenizer: tokenizer/qwen2.5-urdu-8k
+output_dir: outputs/sft/cpt_sft
