@@ -96,6 +96,16 @@ python scripts/sft/train_sft.py --config configs/sft/sft_only.yaml     # Experim
 
 On Kaggle, [notebooks/kaggle/sft_train.ipynb](notebooks/kaggle/sft_train.ipynb) builds the mix and trains both arms in one session: `python scripts/kaggle/push_kernel.py --task sft_both --user <user> --after stage2`. Each run writes `metrics.jsonl` (Urdu, English and multi-turn validation loss and bits per byte), `summary.json`, `samples.json` (replies to 10 fixed prompts, 2 of them follow-ups) and `final/`.
 
+**Run evaluation: held-out bits per byte / perplexity** (method: `src/urdu_llm/eval/ppl.py`):
+
+```bash
+python scripts/eval/eval_ppl.py --config configs/eval/ppl.yaml --models base --set max_docs=16   # quick Mac check
+python scripts/eval/eval_ppl.py --config configs/eval/ppl.yaml                                  # all 5 models
+python scripts/eval/ppl_report.py --config configs/eval/ppl.yaml      # tables + paired bootstrap intervals
+```
+
+Every model (base, Instruct, CPT, CPT→SFT, SFT-only) reads the same held-out text with its own tokenizer: Urdu A1 test, Urdu FineWeb-2 val, English FineWeb-Edu val, and the SFT validation replies (Urdu, English, multi-turn). Bits per byte and word perplexity compare across tokenizers; token perplexity does not. On Kaggle: `python scripts/kaggle/push_kernel.py --task eval_ppl --dataset <user>/processed-ur8k --after stage2 --after sft_both` ([notebooks/kaggle/eval_ppl.ipynb](notebooks/kaggle/eval_ppl.ipynb), both GPUs, ~30–45 min).
+
 ## Workflow and status
 
 | Stage | Output | Status |
@@ -106,8 +116,8 @@ On Kaggle, [notebooks/kaggle/sft_train.ipynb](notebooks/kaggle/sft_train.ipynb) 
 | 2a. CPT training code | `scripts/cpt/`, `src/urdu_llm/cpt/`, `configs/cpt/` | ✅ done: smoke, resume and precision checks pass on the Mac |
 | 2b. Urdu vocabulary extension (+8,000 tokens: 3.12 → 1.34 tokens per Urdu word) | `tokenizer/qwen2.5-urdu-8k`, `data/processed_ur8k/` (see [docs/TOKENIZER.md](docs/TOKENIZER.md)) | ✅ done |
 | 2c. CPT runs: stage 1 (new embeddings only), stage 2 (full), ratio ablations | `notebooks/kaggle/cpt_train.ipynb` (Kaggle notebooks `urdu-cpt-stage1`, `urdu-cpt-stage2`) | ✅ stage 1 and stage 2 done (Urdu A1 val 1.44 → 0.743 bits per byte; English loss +0.2%); ⏳ ratio ablations |
-| 3. SFT (ChatML): data mix, training code, Kaggle runner | `data/sft/`, `scripts/sft/`, `src/urdu_llm/sft/`, `configs/sft/` (see [docs/SFT_DATA.md](docs/SFT_DATA.md)) | ✅ mix built (39,780 examples incl. 3,880 multi-turn; 53% Urdu replies), code tested on the Mac; ⏳ Kaggle runs |
-| 4. Evaluation and ablations (Urdu ratio; CPT→SFT vs SFT-only) | `reports/` | ⏳ |
+| 3. SFT (ChatML): data mix, training code, Kaggle runner | `data/sft/`, `scripts/sft/`, `src/urdu_llm/sft/`, `configs/sft/` (see [docs/SFT_DATA.md](docs/SFT_DATA.md)) | ✅ done: both arms trained on Kaggle (`urdu-sft-both`); SFT val Urdu bits per byte 0.471 (CPT→SFT) vs 0.603 (SFT-only), English 0.506 vs 0.505 |
+| 4. Evaluation and ablations (Urdu ratio; CPT→SFT vs SFT-only) | `scripts/eval/`, `src/urdu_llm/eval/`, `configs/eval/`, `reports/` | ✅ bits-per-byte eval written and tested on the Mac; ⏳ Kaggle run, LLM-as-a-Judge, ratio ablations |
 | 5. Report (4–6 pages) and Gradio demo | `reports/`, `demo/` | ⏳ |
 
 ## Conventions

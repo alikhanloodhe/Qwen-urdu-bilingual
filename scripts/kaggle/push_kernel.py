@@ -1,7 +1,8 @@
 """Push a Kaggle notebook as a private GPU (T4 x2) notebook for one TASK, and run it.
 
 CPT tasks use notebooks/kaggle/cpt_train.ipynb (notebook urdu-cpt-<task>); SFT tasks use
-notebooks/kaggle/sft_train.ipynb (notebook urdu-<task>, e.g. urdu-sft-both). Each task is its own Kaggle
+notebooks/kaggle/sft_train.ipynb (notebook urdu-<task>, e.g. urdu-sft-both); evaluation tasks use
+notebooks/kaggle/<task>.ipynb (notebook urdu-<task>, e.g. urdu-eval-ppl). Each task is its own Kaggle
 notebook, so later tasks can attach an earlier one's output as an input.
 Needs the Kaggle CLI logged in (`kaggle auth login`).
 
@@ -9,6 +10,7 @@ Needs the Kaggle CLI logged in (`kaggle auth login`).
   python scripts/kaggle/push_kernel.py --task stage2 --dataset <user>/<slug> --after stage1
   python scripts/kaggle/push_kernel.py --task stage2 --dataset <user>/<slug> --after stage1 --resume
   python scripts/kaggle/push_kernel.py --task sft_both --user <user> --after stage2
+  python scripts/kaggle/push_kernel.py --task eval_ppl --dataset <user>/<slug> --after stage2 --after sft_both
   kaggle kernels status <user>/urdu-cpt-stage1
   kaggle kernels output <user>/urdu-cpt-stage1 -p outputs/kaggle/stage1
 """
@@ -20,17 +22,24 @@ import tempfile
 
 CPT_TASKS = ["stage1", "stage2", "ablation_ur50", "ablation_ur75", "ablation_ur90", "ablation_ur100"]
 SFT_TASKS = ["sft_both", "sft_cpt", "sft_only"]
-TASKS = CPT_TASKS + SFT_TASKS
+EVAL_TASKS = ["eval_ppl"]
+TASKS = CPT_TASKS + SFT_TASKS + EVAL_TASKS
 
 
 def slug_of(task: str) -> str:
-    return f"urdu-{task.replace('_', '-')}" if task in SFT_TASKS else f"urdu-cpt-{task.replace('_', '-')}"
+    return f"urdu-cpt-{task.replace('_', '-')}" if task in CPT_TASKS else f"urdu-{task.replace('_', '-')}"
+
+
+def notebook_of(task: str) -> str:
+    if task in CPT_TASKS:
+        return "notebooks/kaggle/cpt_train.ipynb"
+    return "notebooks/kaggle/sft_train.ipynb" if task in SFT_TASKS else f"notebooks/kaggle/{task}.ipynb"
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--task", required=True, choices=TASKS)
-    ap.add_argument("--dataset", help="<user>/<slug> of the private CPT data dataset (CPT tasks only)")
+    ap.add_argument("--dataset", help="<user>/<slug> of the private CPT data dataset (CPT and eval tasks)")
     ap.add_argument("--user", help="Kaggle username (default: the dataset's owner)")
     ap.add_argument("--after", action="append", default=[], choices=TASKS,
                     help="attach the output of this task's notebook (stage1 for stage2/ablations)")
@@ -40,16 +49,16 @@ def main():
     args = ap.parse_args()
     sft = args.task in SFT_TASKS
     if not sft and not args.dataset:
-        ap.error("CPT tasks need --dataset")
+        ap.error("CPT and eval tasks need --dataset")
     if not args.user and not args.dataset:
         ap.error("give --user (or --dataset, whose owner is used)")
     user = args.user or args.dataset.split("/")[0]
     slug = slug_of(args.task)
-    notebook = "notebooks/kaggle/sft_train.ipynb" if sft else "notebooks/kaggle/cpt_train.ipynb"
+    notebook = notebook_of(args.task)
 
     nb = json.load(open(notebook))
     params = next(c for c in nb["cells"] if "parameters" in c["metadata"].get("tags", []))
-    default = 'TASK = "sft_both"' if sft else 'TASK = "stage1"'
+    default = 'TASK = "sft_both"' if sft else 'TASK = "stage1"' if args.task in CPT_TASKS else f'TASK = "{args.task}"'
     src = "".join(params["source"]).replace(default, f'TASK = "{args.task}"')
     if args.max_hours:
         src = src.replace("MAX_HOURS = 10.5", f"MAX_HOURS = {args.max_hours}")

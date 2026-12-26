@@ -1,0 +1,42 @@
+# Held-out bits per byte / perplexity (scripts/eval/eval_ppl.py, scripts/eval/ppl_report.py).
+# Paths are for the Mac; the Kaggle notebook overrides them with --set / --model-path.
+
+output_dir: outputs/eval/ppl
+precision: null            # auto: fp16 on T4, bf16 on Apple MPS
+max_len: 1024              # the context length of CPT and SFT
+stride: 512                # each window predicts 512 new tokens with >= 512 tokens of context
+batch_size: 4
+max_docs: null             # e.g. 20 for a quick check
+
+# Plain-text sets, decoded from the CPT pools (identical text for every tokenizer).
+pools_dir: data/processed_ur8k/pools
+pools_tokenizer: tokenizer/qwen2.5-urdu-8k     # the tokenizer that made these pools
+text_sets:
+  ur_a1_test: {pool: ur_a1_test}       # never used for any decision: the headline Urdu number
+  ur_fw2_val: {pool: ur_fw2_val}       # Urdu web text (FineWeb-2), another domain; monitored during CPT only
+  en_fwedu_val: {pool: en_fwedu_val}   # English (FineWeb-Edu): forgetting
+set_labels:
+  ur_a1_test: Urdu A1 test (news/Wikipedia-style)
+  ur_fw2_val: Urdu FineWeb-2 val (web)
+  en_fwedu_val: English FineWeb-Edu val
+  val_ur: SFT val, Urdu replies
+  val_en: SFT val, English replies
+  val_multiturn: SFT val, multi-turn replies
+
+# ChatML sets: the SFT validation conversations, replies only (same split as during SFT).
+sft_val: data/sft/sft_mix_v2/val.jsonl
+system_prompt: "You are a helpful assistant."
+
+models:
+  base:     {path: Qwen/Qwen2.5-0.5B}
+  instruct: {path: Qwen/Qwen2.5-0.5B-Instruct}
+  cpt:      {path: outputs/cpt/ur8k_stage2_main/final, tokenizer: tokenizer/qwen2.5-urdu-8k}
+  sft_cpt:  {path: outputs/sft/cpt_sft/final}
+  sft_only: {path: outputs/sft/sft_only/final}
+
+# Paired bootstrap comparisons (A, B) for the report.
+pairs:
+  - [cpt, base]            # what CPT did
+  - [sft_cpt, sft_only]    # Experiment 2
+  - [sft_cpt, instruct]    # our assistant vs Qwen's own
+  - [sft_only, instruct]

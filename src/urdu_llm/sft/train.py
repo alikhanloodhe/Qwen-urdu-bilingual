@@ -24,7 +24,7 @@ from transformers import (AutoModelForCausalLM, AutoTokenizer, GenerationConfig,
                           TrainerCallback, TrainingArguments)
 
 from urdu_llm.cpt.train import MetricsLogger, TimeBudget, git_commit
-from urdu_llm.sft.data import PadCollator, SFTDataset, read_examples
+from urdu_llm.sft.data import PadCollator, SFTDataset, read_examples, val_groups
 from urdu_llm.utils.device import detect_precision
 
 SAMPLE_PROMPTS = [
@@ -159,12 +159,8 @@ def train(cfg: dict, resume: str | None = None) -> dict:
         train_rows = train_rows[:cfg["max_train_examples"]]
     val_rows = read_examples(os.path.join(mix_dir, "val.jsonl"))
     train_ds = SFTDataset(train_rows, tokenizer, system_prompt, cfg["max_len"])
-    # single-turn Urdu, single-turn English, and all multi-turn conversations (incl. language switches)
-    groups = {"val_ur": [r for r in val_rows if len(r["messages"]) == 2 and r["lang"] == "ur"],
-              "val_en": [r for r in val_rows if len(r["messages"]) == 2 and r["lang"] == "en"],
-              "val_multiturn": [r for r in val_rows if len(r["messages"]) > 2]}
     eval_sets = {name: SFTDataset(rows[:cfg.get("eval_examples")], tokenizer, system_prompt, cfg["max_len"])
-                 for name, rows in groups.items() if rows}
+                 for name, rows in val_groups(val_rows).items()}
     collator = PadCollator(tokenizer.pad_token_id)
 
     micro, global_bs = cfg["micro_batch_size"], cfg["global_batch_size"]

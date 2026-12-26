@@ -53,6 +53,15 @@ def read_examples(path: str) -> list[dict]:
         return [json.loads(line) for line in f if line.strip()]
 
 
+def val_groups(rows: list[dict]) -> dict:
+    """The held-out SFT sets: single-turn Urdu, single-turn English, and all multi-turn conversations
+    (incl. language switches). Shared by SFT training and evaluation so both report the same sets."""
+    groups = {"val_ur": [r for r in rows if len(r["messages"]) == 2 and r["lang"] == "ur"],
+              "val_en": [r for r in rows if len(r["messages"]) == 2 and r["lang"] == "en"],
+              "val_multiturn": [r for r in rows if len(r["messages"]) > 2]}
+    return {k: v for k, v in groups.items() if v}
+
+
 # --- encoding -------------------------------------------------------------------------------
 
 def encode_chat(tokenizer, messages: list[dict], system_prompt: str | None) -> dict:
