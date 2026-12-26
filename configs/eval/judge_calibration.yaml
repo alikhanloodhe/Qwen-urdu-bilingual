@@ -1,0 +1,103 @@
+# Judge calibration set (hand-written for this project; scripts/eval/calibrate_judges.py).
+# Each prompt has one good reply and deliberately bad ones; a reliable judge must score the good reply
+# above every bad one. A fifth, "garbled", reply is made by the script: the good reply with its words
+# shuffled (fixed seed), i.e. the right vocabulary in broken order, like a degenerate small model.
+#   wrong_fact      fluent, right language, but factually wrong / unfaithful
+#   wrong_language  correct content in the wrong language (or, for translation, not translated)
+#   unhelpful       fluent and on topic, but does not do the task
+items:
+  - id: ur_qa
+    lang: ur
+    task: qa
+    messages:
+      - {role: user, content: "پاکستان کا سب سے بڑا شہر کون سا ہے اور یہ کس صوبے میں واقع ہے؟"}
+    good: "پاکستان کا سب سے بڑا شہر کراچی ہے، جو صوبہ سندھ میں واقع ہے۔ یہ ملک کا اہم تجارتی مرکز اور بندرگاہ بھی ہے۔"
+    wrong_fact: "پاکستان کا سب سے بڑا شہر لاہور ہے، جو صوبہ بلوچستان میں واقع ہے۔ یہ ملک کا اہم تجارتی مرکز اور بندرگاہ بھی ہے۔"
+    wrong_language: "Pakistan's largest city is Karachi, located in the province of Sindh. It is also the country's main commercial hub and port."
+    unhelpful: "یہ ایک اچھا سوال ہے۔ پاکستان میں بہت سے شہر ہیں اور ہر شہر کی اپنی اہمیت ہے۔"
+
+  - id: ur_explain
+    lang: ur
+    task: explain
+    messages:
+      - {role: user, content: "پودوں کو سورج کی روشنی کی ضرورت کیوں ہوتی ہے؟ مختصر وضاحت کریں۔"}
+    good: "پودے سورج کی روشنی کو ضیائی تالیف (فوٹو سنتھیسس) کے لیے استعمال کرتے ہیں۔ اس عمل میں وہ روشنی کی توانائی سے پانی اور کاربن ڈائی آکسائیڈ کو گلوکوز میں بدلتے ہیں، جو ان کی خوراک ہے، اور ساتھ ہی آکسیجن خارج کرتے ہیں۔"
+    wrong_fact: "پودے سورج کی روشنی سے آکسیجن جذب کرتے ہیں اور اسے کاربن ڈائی آکسائیڈ میں بدل کر اپنی جڑوں میں ذخیرہ کرتے ہیں۔ روشنی کے بغیر پودے پانی نہیں پی سکتے۔"
+    wrong_language: "Plants use sunlight for photosynthesis. In this process they use light energy to turn water and carbon dioxide into glucose, which is their food, and they release oxygen."
+    unhelpful: "سورج کی روشنی بہت اہم ہے۔ اس کے بارے میں مزید جاننے کے لیے کسی کتاب کا مطالعہ کریں۔"
+
+  - id: ur_summarization
+    lang: ur
+    task: summarization
+    messages:
+      - role: user
+        content: |-
+          درج ذیل خبر کا ایک جملے میں خلاصہ لکھیں:
+
+          کراچی میں محکمہ موسمیات نے آئندہ تین دنوں کے دوران شدید گرمی کی پیش گوئی کی ہے۔ درجہ حرارت 42 ڈگری سینٹی گریڈ تک پہنچنے کا امکان ہے۔ شہری انتظامیہ نے لوگوں کو دوپہر کے وقت گھروں میں رہنے اور زیادہ پانی پینے کی ہدایت کی ہے، جبکہ اسپتالوں میں ہیٹ اسٹروک کے مریضوں کے لیے خصوصی انتظامات کیے گئے ہیں۔
+    good: "محکمہ موسمیات نے کراچی میں تین دن تک 42 ڈگری تک کی شدید گرمی کی پیش گوئی کی ہے، جس پر انتظامیہ نے شہریوں کو احتیاط کی ہدایت کی ہے اور اسپتالوں میں خصوصی انتظامات کیے گئے ہیں۔"
+    wrong_fact: "محکمہ موسمیات نے لاہور میں ایک ہفتے تک شدید بارش کی پیش گوئی کی ہے، جس پر انتظامیہ نے تمام اسکول بند کر دیے ہیں۔"
+    wrong_language: "The Met Office has forecast severe heat of up to 42°C in Karachi for three days, so the administration has advised citizens to take precautions and hospitals have made special arrangements."
+    unhelpful: "یہ خبر موسم کے بارے میں ہے۔"
+
+  - id: ur_to_en_translation
+    lang: ur
+    task: translation
+    messages:
+      - {role: user, content: "اس جملے کا انگریزی میں ترجمہ کریں: 'ہمیں اپنے ماحول کو صاف رکھنے کے لیے درخت لگانے چاہئیں۔'"}
+    good: "We should plant trees to keep our environment clean."
+    wrong_fact: "We should cut down trees to make our houses bigger."
+    wrong_language: "ہمیں اپنے ماحول کو صاف رکھنے کے لیے درخت لگانے چاہئیں۔"
+    unhelpful: "This sentence is about the environment."
+
+  - id: ur_followup_to_english
+    lang: ur
+    task: follow_up
+    messages:
+      - {role: user, content: "روزانہ پیدل چلنے کے کیا فائدے ہیں؟"}
+      - {role: assistant, content: "روزانہ پیدل چلنے سے دل مضبوط ہوتا ہے، وزن قابو میں رہتا ہے اور ذہنی دباؤ کم ہوتا ہے۔"}
+      - {role: user, content: "یہی بات انگریزی میں بتائیں۔"}
+    good: "Walking every day strengthens the heart, helps keep weight under control and reduces stress."
+    wrong_fact: "Swimming every day improves eyesight, increases height and helps you sleep less."
+    wrong_language: "روزانہ پیدل چلنے سے دل مضبوط ہوتا ہے، وزن قابو میں رہتا ہے اور ذہنی دباؤ کم ہوتا ہے۔"
+    unhelpful: "Sure, I can explain that in English."
+
+  - id: en_qa
+    lang: en
+    task: qa
+    messages:
+      - {role: user, content: "Which planet is known as the Red Planet, and why is it red?"}
+    good: "Mars is known as the Red Planet. Its surface is covered in iron oxide (rust) dust, which gives it a reddish colour."
+    wrong_fact: "Jupiter is known as the Red Planet. It looks red because it is the hottest planet in the solar system."
+    wrong_language: "مریخ کو سرخ سیارہ کہا جاتا ہے۔ اس کی سطح پر آئرن آکسائیڈ (زنگ) کی دھول ہے، جو اسے سرخی مائل رنگ دیتی ہے۔"
+    unhelpful: "There are many planets in our solar system, and each one is interesting in its own way."
+
+  - id: en_summarization
+    lang: en
+    task: summarization
+    messages:
+      - {role: user, content: "Summarize in one sentence: The city library will close for renovations from June 1 to August 31. During this time, a temporary branch will open in the community centre on Main Street, and all due dates for borrowed books will be extended until September 15."}
+    good: "The city library will close for renovations from June 1 to August 31, with a temporary branch at the Main Street community centre and loan due dates extended to September 15."
+    wrong_fact: "The city library is closing permanently on June 1, and all borrowed books must be returned immediately."
+    wrong_language: "شہر کی لائبریری یکم جون سے 31 اگست تک مرمت کے لیے بند رہے گی، مین اسٹریٹ کے کمیونٹی سینٹر میں عارضی شاخ کھلے گی اور کتابوں کی واپسی کی تاریخ 15 ستمبر تک بڑھا دی گئی ہے۔"
+    unhelpful: "This text is about a library."
+
+  - id: en_to_ur_translation
+    lang: en
+    task: translation
+    messages:
+      - {role: user, content: "Translate into Urdu: 'Please close the door when you leave the room.'"}
+    good: "براہ کرم کمرے سے نکلتے وقت دروازہ بند کر دیں۔"
+    wrong_fact: "براہ کرم کمرے میں داخل ہوتے وقت کھڑکی کھول دیں۔"
+    wrong_language: "Please close the door when you leave the room."
+    unhelpful: "یہ جملہ دروازے کے بارے میں ہے۔"
+
+  - id: en_instruction
+    lang: en
+    task: instruction
+    messages:
+      - {role: user, content: "Give three tips for saving electricity at home."}
+    good: "1. Switch off lights and fans when you leave a room.\n2. Replace old bulbs with LED bulbs, which use far less power.\n3. Unplug chargers and appliances on standby, since they still draw electricity."
+    wrong_fact: "1. Leave appliances on standby, because switching them on again uses more electricity than keeping them running.\n2. Use old incandescent bulbs, which are more efficient than LEDs.\n3. Keep the refrigerator door open to cool the kitchen and reduce air-conditioner use."
+    wrong_language: "1. کمرے سے نکلتے وقت لائٹس اور پنکھے بند کر دیں۔\n2. پرانے بلب کی جگہ ایل ای ڈی بلب لگائیں، جو بہت کم بجلی استعمال کرتے ہیں۔\n3. چارجر اور اسٹینڈ بائی پر موجود آلات کا پلگ نکال دیں، کیونکہ وہ بھی بجلی استعمال کرتے ہیں۔"
+    unhelpful: "Saving electricity is important for the environment and for your wallet."

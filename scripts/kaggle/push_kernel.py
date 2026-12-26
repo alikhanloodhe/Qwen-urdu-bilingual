@@ -11,6 +11,7 @@ Needs the Kaggle CLI logged in (`kaggle auth login`).
   python scripts/kaggle/push_kernel.py --task stage2 --dataset <user>/<slug> --after stage1 --resume
   python scripts/kaggle/push_kernel.py --task sft_both --user <user> --after stage2
   python scripts/kaggle/push_kernel.py --task eval_ppl --dataset <user>/<slug> --after stage2 --after sft_both
+  python scripts/kaggle/push_kernel.py --task eval_generate --user <user> --after sft_both
   kaggle kernels status <user>/urdu-cpt-stage1
   kaggle kernels output <user>/urdu-cpt-stage1 -p outputs/kaggle/stage1
 """
@@ -22,7 +23,7 @@ import tempfile
 
 CPT_TASKS = ["stage1", "stage2", "ablation_ur50", "ablation_ur75", "ablation_ur90", "ablation_ur100"]
 SFT_TASKS = ["sft_both", "sft_cpt", "sft_only"]
-EVAL_TASKS = ["eval_ppl"]
+EVAL_TASKS = ["eval_ppl", "eval_generate"]
 TASKS = CPT_TASKS + SFT_TASKS + EVAL_TASKS
 
 
@@ -48,8 +49,8 @@ def main():
     ap.add_argument("--no-run", action="store_true")
     args = ap.parse_args()
     sft = args.task in SFT_TASKS
-    if not sft and not args.dataset:
-        ap.error("CPT and eval tasks need --dataset")
+    if args.task in CPT_TASKS + ["eval_ppl"] and not args.dataset:
+        ap.error("CPT tasks and eval_ppl need --dataset")
     if not args.user and not args.dataset:
         ap.error("give --user (or --dataset, whose owner is used)")
     user = args.user or args.dataset.split("/")[0]

@@ -1,0 +1,96 @@
+# LLM-as-a-Judge settings (scripts/eval/calibrate_judges.py, and later the model comparison).
+# Free models only. OpenRouter (checked against https://openrouter.ai/api/v1/models on 2026-12-26):
+# 20 requests/minute, 1,000/day once the account has bought >= $10 of credits.
+# Groq free tier (judge ids prefixed "groq:"): per model 100 requests/day and 8,000 tokens/minute.
+
+requests_per_minute: 15          # stay under the 20/minute free limit
+workers: 4                       # requests in flight at once (reasoning judges take 10-120 s each)
+retries: 20                      # per request; free models are often 'rate-limited upstream' for minutes
+temperature: 0.0
+seed: 417
+max_tokens: 8000                 # room for the judge's reasoning plus the JSON answer
+
+providers:                       # per-provider overrides of the settings above
+  groq:
+    requests_per_minute: 2       # 8,000 tokens/minute; one judge request is roughly 1-6k tokens
+    workers: 1
+    max_tokens: 2000             # Groq counts max_tokens against the per-minute token budget;
+                                 # gpt-oss-120b used ~520 completion tokens per calibration request
+
+# nvidia/nemotron-3-ultra-550b-a55b:free was dropped: its only free endpoint had 0% uptime over the past day.
+candidates:                      # judges to calibrate
+  - z-ai/glm-5.3:free
+  - prime-intellect/intellect-4:free
+  - google/gemma-4-31b-it:free
+  - google/gemma-4-26b-a4b-it:free
+  - groq:openai/gpt-oss-120b     # not a Qwen model, so no family bias towards the models being judged
+
+calibration:
+  items: configs/eval/judge_calibration.yaml
+  output_dir: outputs/eval/judge_calibration
+  orders: 2                      # each prompt scored twice: shuffled order, then reversed
+  shuffle_seed: 417
+
+# --- the model comparison ------------------------------------------------------------------------
+judges:                          # both passed calibration (pairwise 1.0, capped 1.0) on 2026-12-26
+  - prime-intellect/intellect-4:free
+  - groq:openai/gpt-oss-120b
+
+prompts:                         # scripts/eval/build_judge_prompts.py
+  path: data/eval/judge_prompts.jsonl
+  seed: 417
+  max_article_words: 250         # short articles, so every model (1024-token SFT context) sees the whole text
+  counts:                        # 70 prompts: 38 with an Urdu reply expected, 32 with an English one
+    ur_qa: 12
+    ur_summarization: 10
+    ur_to_en: 8
+    en_to_ur: 8
+    en_qa: 12
+    en_summarization: 10
+    switch_to_en: 5              # Urdu question + answer, then "now in English"
+    switch_to_ur: 5              # English question + answer, then "now in Urdu"
+  sources:                       # only splits the SFT mix never trained on
+    urdu_instruct:
+      repo: large-traversaal/urdu-instruct
+      revision: ef3bd1c37d13702335f57801d459f8c3818152c7
+      file: data/test-00000-of-00001.parquet
+    xlsum:
+      repo: csebuetnlp/xlsum
+      revision: 30fece425f9a3866e04321773ca7a80056d55ca6
+      file: data/urdu_XLSum_v2.0.tar.bz2
+    dolly:                       # rows not in the SFT mix (checked against its train/val files)
+      repo: databricks/databricks-dolly-15k
+      revision: bdd27f4d94b9c1f951818a7da7fd7aeea5dbff1a
+      file: databricks-dolly-15k.jsonl
+
+generation:                      # scripts/eval/generate_replies.py; the same settings for every model
+  output_dir: outputs/eval/generations
+  system_prompt: "You are a helpful assistant."
+  max_new_tokens: 512
+  # Qwen2.5-0.5B-Instruct's own recommended decoding (its generation_config.json), for every model, with a
+  # fixed seed. Greedy decoding was tried first: at repetition penalty 1.0 every model loops ("ہیں ہیں ہیں"),
+  # at 1.1 base Qwen emits code fragments and Instruct drifts into Persian, so greedy would mostly measure
+  # decoding artefacts rather than the models.
+  do_sample: true
+  temperature: 0.7
+  top_p: 0.8
+  top_k: 20
+  repetition_penalty: 1.1
+  seed: 417
+  batch_size: 16
+  models:                        # same paths as configs/eval/ppl.yaml (overridden on Kaggle)
+    sft_cpt:  {path: outputs/sft/cpt_sft/final}
+    sft_only: {path: outputs/sft/sft_only/final}
+    base:     {path: Qwen/Qwen2.5-0.5B}
+    instruct: {path: Qwen/Qwen2.5-0.5B-Instruct}
+
+comparison:                      # scripts/eval/run_judge.py
+  output_dir: outputs/eval/judge
+  orders: 2                      # each prompt scored twice: shuffled order, then reversed
+  shuffle_seed: 417
+  bootstrap: 2000
+  pairs:                         # paired comparisons for the report
+    - [sft_cpt, sft_only]        # Experiment 2
+    - [sft_cpt, instruct]
+    - [sft_cpt, base]
+    - [sft_only, instruct]
