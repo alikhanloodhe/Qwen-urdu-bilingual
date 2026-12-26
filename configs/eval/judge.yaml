@@ -3,6 +3,8 @@
 # 20 requests/minute, 1,000/day once the account has bought >= $10 of credits.
 # Groq free tier (judge ids prefixed "groq:"): per model 100 requests/day and 8,000 tokens/minute.
 
+allow_paid: false                # free models only: paid OpenRouter models are refused, and a charged
+                                 # response stops the judge. Set true only after explicit approval.
 requests_per_minute: 15          # stay under the 20/minute free limit
 workers: 4                       # requests in flight at once (reasoning judges take 10-120 s each)
 retries: 20                      # per request; free models are often 'rate-limited upstream' for minutes

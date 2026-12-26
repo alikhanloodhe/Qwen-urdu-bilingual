@@ -243,8 +243,8 @@ def main():
             if j in stopped:
                 return
             r = clients[j].score(p["messages"], shown)
-            if r.get("daily_limit"):
-                stopped.setdefault(j, r.get("error"))
+            if r.get("daily_limit") or r.get("paid"):
+                stopped.setdefault(j, ("PAID REQUEST BLOCKED: " if r.get("paid") else "") + str(r.get("error")))
                 return
             cache.put(k, {"judge": j, "prompt": p["id"], "order": order, **r})
             status = "ok" if r.get("scores") else ("ERROR " + str(r.get("error"))[:120] if r.get("error")
@@ -283,7 +283,8 @@ def main():
     print("\n" + text)
     print("requests done:", res["requests_done"])
     for j, err in stopped.items():
-        print(f"\n!!! DAILY LIMIT REACHED for {j}: {res['requests_done'][j]} requests done. Run again later "
+        kind = "STOPPED (a request was charged)" if str(err).startswith("PAID") else "DAILY LIMIT REACHED"
+        print(f"\n!!! {kind} for {j}: {res['requests_done'][j]} requests done. Run again later "
               f"(or with another API key) to send the rest.\n    {str(err)[:200]}")
 
 

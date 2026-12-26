@@ -119,8 +119,10 @@ class OpenRouterJudge:
     """An OpenAI-compatible chat endpoint (OpenRouter by default; pass `url` for Groq)."""
 
     def __init__(self, model: str, key: str, limiter: RateLimiter, temperature: float = 0.0, seed: int = 417,
-                 max_tokens: int = 8000, timeout: int = 300, retries: int = 20, url: str = API_URL):
+                 max_tokens: int = 8000, timeout: int = 300, retries: int = 20, url: str = API_URL,
+                 allow_paid: bool = False):
         self.model, self.key, self.limiter, self.url = model, key, limiter, url
+        self.allow_paid = allow_paid
         self.temperature, self.seed, self.max_tokens = temperature, seed, max_tokens
         self.timeout, self.retries = timeout, retries
 
@@ -139,9 +141,13 @@ class OpenRouterJudge:
                     data = r.json()
                     if "choices" in data and data["choices"]:
                         msg = data["choices"][0]["message"]
-                        return {"content": msg.get("content") or "", "seconds": round(time.time() - t0, 1),
-                                "provider": data.get("provider"), "usage": data.get("usage"),
-                                "model_served": data.get("model")}
+                        out = {"content": msg.get("content") or "", "seconds": round(time.time() - t0, 1),
+                               "provider": data.get("provider"), "usage": data.get("usage"),
+                               "model_served": data.get("model")}
+                        cost = (data.get("usage") or {}).get("cost") or 0
+                        if cost > 0 and not self.allow_paid:      # OpenRouter reports what each call cost
+                            return {**out, "error": f"request was charged ${cost}", "paid": True}
+                        return out
                     err = f"no choices: {str(data)[:300]}"
                 else:
                     err = f"HTTP {r.status_code}: {r.text[:300]}"
@@ -167,18 +173,24 @@ class OpenRouterJudge:
 
 
 def make_judges(judges: list[str], cfg: dict) -> dict:
-    """Clients for the given judge ids; each provider gets its own rate limit and token budget."""
+    """Clients for the given judge ids; each provider gets its own rate limit and token budget.
+    Free models only: an OpenRouter model without the ":free" suffix is refused unless the config sets
+    allow_paid: true, and a response that reports any cost stops that judge (see complete())."""
     limits = cfg.get("providers", {})
+    allow_paid = bool(cfg.get("allow_paid", False))
     limiters, clients = {}, {}
     for j in judges:
         provider, model = split_judge(j)
+        if provider == "openrouter" and not model.endswith(":free") and not allow_paid:
+            raise SystemExit(f"{j} is a paid OpenRouter model; only ':free' models are allowed "
+                             "(set allow_paid: true in the config only with approval)")
         p = limits.get(provider, {})
         if provider not in limiters:
             limiters[provider] = RateLimiter(p.get("requests_per_minute", cfg["requests_per_minute"]))
         clients[j] = OpenRouterJudge(model, api_key(names=PROVIDERS[provider]["keys"]), limiters[provider],
                                      cfg["temperature"], cfg["seed"], p.get("max_tokens", cfg["max_tokens"]),
                                      retries=p.get("retries", cfg.get("retries", 20)),
-                                     url=PROVIDERS[provider]["url"])
+                                     url=PROVIDERS[provider]["url"], allow_paid=allow_paid)
     return clients
 
 

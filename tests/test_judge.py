@@ -52,3 +52,24 @@ def test_orders_and_bootstrap():
     assert ranks([3, 1, 3, 2]).tolist() == [2.5, 0.0, 2.5, 1.0]
     assert correlation(np.array([1.0, 1.0]), np.array([1.0, 2.0])) is None
     assert correlation(ranks([1, 2, 3]), ranks([10, 20, 30])) == 1.0
+
+
+def test_paid_models_refused():
+    import pytest
+    from urdu_llm.eval.judge import make_judges
+    cfg = {"requests_per_minute": 10, "temperature": 0, "seed": 1, "max_tokens": 10, "workers": 1}
+    with pytest.raises(SystemExit):
+        make_judges(["prime-intellect/intellect-4"], cfg)        # no ":free" suffix
+
+
+def test_charged_response_stops(monkeypatch):
+    from urdu_llm.eval import judge as J
+
+    class Resp:
+        status_code, headers, text = 200, {}, ""
+        def json(self):
+            return {"choices": [{"message": {"content": "{}"}}], "usage": {"cost": 0.0001}}
+
+    monkeypatch.setattr(J.requests, "post", lambda *a, **k: Resp())
+    j = J.OpenRouterJudge("x:free", "k", J.RateLimiter(6000))
+    assert j.complete([]).get("paid") is True

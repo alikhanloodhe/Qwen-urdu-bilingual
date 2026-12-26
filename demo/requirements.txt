@@ -1,0 +1,2 @@
+# The demo only (python demo/app.py); training and evaluation use ../requirements.txt.
+gradio==6.34.0
