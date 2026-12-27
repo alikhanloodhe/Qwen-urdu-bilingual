@@ -1,17 +1,16 @@
 # notebooks/
 
-Notebooks are thin: they import `urdu_llm` or call `scripts/`, and contain no logic that isn't also in `src/`. The same code then runs identically from the terminal, on the Mac and on Kaggle.
+Notebooks are thin: they install this repo and call `scripts/`, and contain no logic that isn't also in `src/`. The same code then runs identically from the terminal, on the Mac and on Kaggle.
 
-Planned notebooks (numbered in pipeline order):
+All notebooks here are Kaggle runners (2 × T4). `scripts/kaggle/push_kernel.py --task <task>` pushes one and starts it; see the main README for the commands.
 
-| Notebook | Purpose |
-|---|---|
-| `01_data_overview.ipynb` | Dataset statistics, cleaning losses and mix composition (tables and figures for the report) |
-| `02_cpt_analysis.ipynb` | CPT train/val loss curves; Urdu and English perplexity before and after CPT |
-| `03_sft_analysis.ipynb` | SFT loss curves; sample generations |
-| `04_eval_results.ipynb` | LLM-as-a-Judge scores; Experiment 1 (Urdu ratio) and Experiment 2 (CPT→SFT vs SFT only) |
-| `kaggle/cpt_train.ipynb` | Kaggle runner: install the repo, attach the data Dataset, run CPT, save checkpoints to `/kaggle/working` |
-| `kaggle/sft_train.ipynb` | Kaggle runner for SFT |
-| `kaggle/eval.ipynb` | Kaggle runner for GPU-heavy evaluation |
+| Notebook | Tasks | Purpose |
+|---|---|---|
+| `kaggle/cpt_train.ipynb` | `stage1`, `stage2`, `ablation_ur50/75/90/100` | fp16 check, learning-rate probes, two-stage CPT and the Urdu-ratio ablations |
+| `kaggle/sft_train.ipynb` | `sft_both`, `sft_cpt`, `sft_only` | Builds the SFT mix and trains both arms of Experiment 2 |
+| `kaggle/eval_ppl.ipynb` | `eval_ppl` | Held-out bits per byte and perplexity for all 5 models |
+| `kaggle/eval_generate.ipynb` | `eval_generate` | Replies of all 4 chat models to the 70 judge prompts |
+
+The tables and figures in the report come from the run outputs (`metrics.jsonl`, `summary.json`, `report.md`) written by these runs and by `scripts/eval/`, not from separate analysis notebooks.
 
 Clear large outputs before committing.
