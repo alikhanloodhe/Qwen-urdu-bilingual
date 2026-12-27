@@ -1,7 +1,7 @@
 """Bilingual (Urdu-English) chat demo for the CPT->SFT model, with the SFT-only model and Qwen's own
 Instruct model to compare against.
 
-  python demo/app.py                                     # local weights in outputs/, opens http://127.0.0.1:7860
+  python demo/app.py                                     # local weights in outputs/, else the Hub copies; opens http://127.0.0.1:7860
   python demo/app.py --model "Ours=<hf-user>/<repo>"     # any model: a local folder or a Hugging Face Hub id
   python demo/app.py --share                             # temporary public link (gradio.live)
   python demo/app.py --hf-url <url> --report-url <url>   # extra links in the header
@@ -27,6 +27,11 @@ DEFAULT_MODELS = {              # name -> local folder or Hub id; a missing loca
     "SFT only (no CPT)": "outputs/kaggle/sft_models/runs/sft_only/final",
     "Qwen2.5-0.5B-Instruct (baseline)": "Qwen/Qwen2.5-0.5B-Instruct",
 }
+HUB_COPIES = {                  # published fp16 copies, used when the local training output is not there
+    "CPT → SFT (ours)": "alikhanlodhi/qwen2.5-0.5b-urdu-bilingual",
+    "SFT only (no CPT)": "alikhanlodhi/qwen2.5-0.5b-urdu-sft-only",
+}
+HF_URL = "https://huggingface.co/alikhanlodhi/qwen2.5-0.5b-urdu-bilingual"
 EXAMPLES = [  # (card label, prompt): the card shows the label, a click sends the prompt
     ("🇵🇰 Urdu QA · capital", "پاکستان کا دارالحکومت کون سا شہر ہے؟"),
     ("🩺 Urdu · health tips", "صحت مند رہنے کے لیے تین مشورے دیں۔"),
@@ -275,14 +280,18 @@ def main():
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=7860)
     ap.add_argument("--share", action="store_true", help="also create a temporary public gradio.live link")
-    ap.add_argument("--hf-url", help="link to the published weights, shown in the header")
+    ap.add_argument("--hf-url", default=HF_URL, help="link to the published weights, shown in the header")
     ap.add_argument("--report-url", help="link to the technical report, shown in the header")
     args = ap.parse_args()
     paths = dict(m.split("=", 1) for m in args.model) if args.model else dict(DEFAULT_MODELS)
     looks_local = lambda p: p.startswith((".", "/", "outputs"))
     missing = [n for n, p in paths.items() if looks_local(p) and not os.path.isdir(p)]
     for n in missing:
-        print(f"leaving out {n}: {paths.pop(n)} not found")
+        if not args.model and n in HUB_COPIES:
+            print(f"{n}: {paths[n]} not found, using the Hub copy {HUB_COPIES[n]}")
+            paths[n] = HUB_COPIES[n]
+        else:
+            print(f"leaving out {n}: {paths.pop(n)} not found")
     if not paths:
         raise SystemExit("no models to serve")
     models = Models(paths)
