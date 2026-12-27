@@ -21,6 +21,7 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer, TextIteratorStreamer
 
 SYSTEM_PROMPT = "You are a helpful assistant."
+PENDING, WAITING = "…", "⏳ waiting for the left model…"   # Compare tab: shown until a reply starts
 MAX_PROMPT_TOKENS = 1536        # SFT used 1024-token examples; older turns are dropped beyond this
 DEFAULT_MODELS = {              # name -> local folder or Hub id; a missing local folder is left out
     "CPT → SFT (ours)": "outputs/kaggle/sft_models/runs/sft_cpt/final",
@@ -33,31 +34,15 @@ HUB_COPIES = {                  # published fp16 copies, used when the local tra
 }
 HF_URL = "https://huggingface.co/alikhanlodhi/qwen2.5-0.5b-urdu-bilingual"
 EXAMPLES = [  # (card label, prompt): the card shows the label, a click sends the prompt
-    ("🇵🇰 Urdu QA · capital", "پاکستان کا دارالحکومت کون سا شہر ہے؟"),
+    ("🕌 Urdu QA · history", "تاج محل کس نے بنوایا تھا؟"),
     ("🩺 Urdu · health tips", "صحت مند رہنے کے لیے تین مشورے دیں۔"),
     ("🌍 English · climate", "What are the main causes of climate change? Answer briefly."),
-    ("🔁 Urdu → English", "اس جملے کا انگریزی میں ترجمہ کریں: 'آج موسم بہت خوشگوار ہے۔'"),
+    ("🔁 Urdu → English", "اس جملے کا انگریزی میں ترجمہ کریں: 'ہمیں اپنے بزرگوں کی عزت کرنی چاہیے۔'"),
     ("🔁 English → Urdu", "Translate into Urdu: 'Education is the key to a better future.'"),
     ("📰 Summarise Urdu news",
-     "درج ذیل خبر کا مختصر خلاصہ لکھیں:\n\nلاہور میں آج صبح شدید دھند کے باعث موٹروے کو ٹریفک کے لیے بند کر دیا "
-     "گیا۔ حکام کے مطابق حد نگاہ پچاس میٹر سے کم ہونے کی وجہ سے یہ فیصلہ کیا گیا اور مسافروں کو غیر ضروری سفر سے "
-     "گریز کرنے کی ہدایت کی گئی ہے۔ محکمہ موسمیات کا کہنا ہے کہ دھند کا یہ سلسلہ اگلے تین دن تک جاری رہ سکتا ہے۔"),
+     "درج ذیل خبر کا مختصر خلاصہ لکھیں:\n\nپنجاب حکومت نے شدید سردی کے باعث تمام تعلیمی ادارے ایک ہفتے کے لیے بند "
+     "کرنے کا اعلان کیا ہے۔ محکمہ تعلیم کے مطابق تعلیمی ادارے اگلے پیر کو دوبارہ کھلیں گے۔"),
 ]
-# What the sidebar says about each default model. Scores: LLM-as-a-Judge, 70 held-out prompts, two judges,
-# 1-10 (outputs/eval/judge/results.json); "right language" is the rule-based language-consistency check.
-MODEL_INFO = {
-    "CPT → SFT (ours)": dict(
-        about="Qwen2.5-0.5B + 8k-token Urdu vocabulary, 140M tokens of continual pre-training "
-              "(75% Urdu, 25% English), then bilingual chat fine-tuning.",
-        score=4.55, ur=4.39, en=4.71, lang=100),
-    "SFT only (no CPT)": dict(
-        about="The base Qwen2.5-0.5B fine-tuned on the same bilingual chat data, without the Urdu vocabulary "
-              "or continual pre-training (Experiment 2).",
-        score=3.06, ur=2.21, en=3.91, lang=99),
-    "Qwen2.5-0.5B-Instruct (baseline)": dict(
-        about="Qwen's own instruction-tuned 0.5B model, unchanged.",
-        score=2.46, ur=1.29, en=3.64, lang=83),
-}
 GITHUB_URL = "https://github.com/alikhanloodhe/Qwen-urdu-bilingual"
 URDU_FONT = "Noto Nastaliq Urdu"
 # Latin text uses Inter; Urdu letters are not in Inter, so the browser takes them from the Nastaliq font.
@@ -71,17 +56,17 @@ CSS = """
 .gradio-container { max-width: 1100px !important; margin: 0 auto !important; }
 .message, .message *, textarea { unicode-bidi: plaintext; text-align: start; }
 .message { font-size: 1.05em; line-height: 2; }
-textarea { line-height: 1.9 !important; }
+/* Nastaliq letters such as ک and گ rise far above the line: taller lines and room on top keep them whole.
+   Gradio sets its own line height on paragraphs, and fades messages (opacity), which can clip at the box edge. */
+.message .prose.chatbot { display: block; padding: 0.6em 0 0.2em; opacity: 1 !important; }
+.message .prose.chatbot :is(p, li, h1, h2, h3, h4, h5) { line-height: 2.2 !important; }
+textarea { line-height: 2.2 !important; padding-top: 0.6em !important; }
 #hero h1 { font-size: 1.9em; margin: 0.2em 0 0.1em; }
 #hero h1 .model { font-weight: 400; color: var(--body-text-color-subdued); font-size: 0.6em; margin-left: 0.4em; }
 #hero .tagline { margin: 0 0 0.6em; color: var(--body-text-color-subdued); }
 #hero .badges a { display: inline-block; margin: 0 0.4em 0.4em 0; padding: 0.2em 0.75em; border-radius: 999px;
   border: 1px solid var(--border-color-primary); text-decoration: none; font-size: 0.9em; }
 #hero .badges a:hover { border-color: var(--color-accent); }
-#hero .note { font-size: 0.85em; color: var(--body-text-color-subdued); background: var(--block-background-fill);
-  border: 1px solid var(--border-color-primary); border-radius: 8px; padding: 0.4em 0.8em; margin-top: 0.3em; }
-.model-info { font-size: 0.92em; }
-.model-info .score { font-size: 1.25em; font-weight: 600; }
 .cmp-col .label-wrap span { font-weight: 600; }
 .examples .example { border: 1px solid var(--border-color-primary) !important; box-shadow: var(--shadow-drop); }
 .examples .example:hover { border-color: var(--color-accent) !important; }
@@ -101,18 +86,7 @@ def header_html(hf_url: str | None, report_url: str | None) -> str:
         "<h1><bdi dir='rtl' lang='ur'>اردو</bdi>–English assistant<span class='model'>Qwen2.5-0.5B</span></h1>"
         "<p class='tagline'>Qwen2.5-0.5B adapted to Urdu by continual pre-training with an 8k-token Urdu vocabulary, "
         "then instruction-tuned on bilingual chat data.</p>"
-        f"<div class='badges'>{badges}</div>"
-        "<div class='note'>⚠️ A 0.5B research model from a course project: it can be wrong or make things up. "
-        "Non-commercial use only.</div></div>")
-
-
-def model_info_md(name: str) -> str:
-    info = MODEL_INFO.get(name)
-    if not info:
-        return f"<div class='model-info'>Custom model: <code>{name}</code></div>"
-    return (f"<div class='model-info'>{info['about']}<br><br>"
-            f"<span class='score'>{info['score']:.2f} / 10</span> judge score<br>"
-            f"Urdu {info['ur']:.2f} · English {info['en']:.2f} · right language {info['lang']}%</div>")
+        f"<div class='badges'>{badges}</div></div>")
 
 
 def pick_device():
@@ -193,12 +167,6 @@ def make_app(models: Models, hf_url: str | None = None, report_url: str | None =
             return
         yield from stream(model_name, history, message, *settings)
 
-    def load_status(name):
-        if name not in models.loaded:
-            yield f"⏳ Loading **{name}**…"
-            models.get(name)
-        yield f"✅ Ready on {models.device}"
-
     def compare(message, hist_a, hist_b, name_a, name_b, *settings):
         message = text_of(message).strip()
         if not message:
@@ -206,37 +174,39 @@ def make_app(models: Models, hf_url: str | None = None, report_url: str | None =
             return
         hist_a, hist_b = list(hist_a or []), list(hist_b or [])
         prior_a, prior_b = list(hist_a), list(hist_b)
-        hist_a += [{"role": "user", "content": message}, {"role": "assistant", "content": "…"}]
-        hist_b += [{"role": "user", "content": message}, {"role": "assistant", "content": "⏳ waiting for the left model…"}]
+        hist_a += [{"role": "user", "content": message}, {"role": "assistant", "content": PENDING}]
+        hist_b += [{"role": "user", "content": message}, {"role": "assistant", "content": WAITING}]
         yield "", hist_a, hist_b
         for reply in stream(name_a, prior_a, message, *settings):   # one model at a time: both share the device
             hist_a[-1]["content"] = reply
             yield "", hist_a, hist_b
-        hist_b[-1]["content"] = "…"
+        hist_b[-1]["content"] = PENDING
         yield "", hist_a, hist_b
         for reply in stream(name_b, prior_b, message, *settings):
             hist_b[-1]["content"] = reply
             yield "", hist_a, hist_b
 
+    def reset_side(other):
+        """Empties one side; the other keeps its conversation, minus a last question it had not begun to answer."""
+        if other and text_of(other[-1]["content"]) in (PENDING, WAITING):
+            other = other[:-2]
+        return [], other
+
     with gr.Blocks(title="Urdu–English Qwen2.5-0.5B") as app:
         with gr.Sidebar(open=True, width=320):
             gr.Markdown("### Chat model")
             model_name = gr.Dropdown(names, value=names[0], show_label=False)
-            model_info = gr.HTML(model_info_md(names[0]))
-            status = gr.Markdown("")
             with gr.Accordion("Decoding settings", open=False):
                 temperature = gr.Slider(0.0, 1.5, value=0.7, step=0.05, label="Temperature (0 = greedy)")
                 top_p = gr.Slider(0.1, 1.0, value=0.8, step=0.05, label="Top-p")
                 max_new_tokens = gr.Slider(32, 1024, value=512, step=32, label="Max new tokens")
                 repetition_penalty = gr.Slider(1.0, 1.5, value=1.1, step=0.01, label="Repetition penalty")
-            gr.Markdown("<small>Defaults are the settings used for the LLM-as-a-Judge evaluation. "
-                        "They apply to both tabs.</small>")
         settings = [temperature, top_p, max_new_tokens, repetition_penalty]
 
         gr.HTML(header_html(hf_url, report_url))
         with gr.Tabs():
             with gr.Tab("💬 Chat"):
-                gr.ChatInterface(
+                chat = gr.ChatInterface(
                     respond,
                     additional_inputs=[model_name, *settings],
                     examples=[[p] for p in prompts],
@@ -247,6 +217,7 @@ def make_app(models: Models, hf_url: str | None = None, report_url: str | None =
                     textbox=gr.Textbox(placeholder="اپنا سوال لکھیں… / Type your message…", lines=2,
                                        submit_btn=True),
                 )
+                chat_clear = gr.Button("🗑️ Clear chat", size="sm")
             with gr.Tab("⚖️ Compare two models"):
                 gr.Markdown("One prompt, two models side by side. Each side keeps its own conversation; "
                             "the left model answers first.")
@@ -264,12 +235,19 @@ def make_app(models: Models, hf_url: str | None = None, report_url: str | None =
                     cmp_clear = gr.Button("🗑️ Clear", scale=0, min_width=100)
                 gr.Examples([[p] for p in prompts], inputs=[cmp_box], example_labels=labels, label="Try one")
 
-        model_name.change(model_info_md, model_name, model_info).then(load_status, model_name, status)
-        app.load(load_status, model_name, status)
-        cmp_box.submit(compare, [cmp_box, chat_a, chat_b, name_a, name_b, *settings], [cmp_box, chat_a, chat_b])
-        cmp_clear.click(lambda: ([], []), None, [chat_a, chat_b])
-        name_a.change(lambda: [], None, chat_a)    # a new model starts a new conversation
-        name_b.change(lambda: [], None, chat_b)
+        # Load the picked model right away, so its first reply does not have to wait for it.
+        gr.on([app.load, model_name.change], lambda name: models.get(name) and None, model_name, None)
+        # Clear button or a new model: stop any reply still being written, then start a new conversation.
+        # chatbot is what is shown; chatbot_state is the history sent to the model, chatbot_value its public copy.
+        replies = [fn.get_config() for fn in app.fns.values() if chat.chatbot in fn.outputs and fn.types_generator]
+        gr.on([chat_clear.click, model_name.change], lambda: ([], [], []), None,
+              [chat.chatbot, chat.chatbot_state, chat.chatbot_value], cancels=replies, queue=False)
+        cmp_event = cmp_box.submit(compare, [cmp_box, chat_a, chat_b, name_a, name_b, *settings],
+                                   [cmp_box, chat_a, chat_b])
+        cmp_clear.click(lambda: ([], []), None, [chat_a, chat_b], cancels=cmp_event, queue=False)
+        # a new model starts a new conversation on its side
+        name_a.change(reset_side, chat_b, [chat_a, chat_b], cancels=cmp_event, queue=False)
+        name_b.change(reset_side, chat_a, [chat_b, chat_a], cancels=cmp_event, queue=False)
     return app
 
 
