@@ -25,6 +25,8 @@ The pipeline has three steps, all trained on free Kaggle GPUs (2 × T4):
 
 The judges are two free LLMs from different model families (INTELLECT-4 and gpt-oss-120b). Each scores every reply in two orders, and every comparison above comes with a paired bootstrap interval.
 
+The full method, training curves, experiment tables and failure analysis are in the **[technical report (PDF)](reports/technical_report.pdf)**.
+
 ## Models
 
 All weights are fp16 and public on the Hugging Face Hub:
@@ -136,6 +138,7 @@ scripts/     Command-line entry points that call src/
 notebooks/   Kaggle runner notebooks
 tokenizer/   The Urdu-extended Qwen2.5 tokenizer (+8k tokens)
 demo/        Gradio chat demo
+reports/     Technical report (PDF)
 docs/        Data sources, data pipeline, tokenizer and SFT data notes
 tests/       Unit tests
 data/, outputs/   Not in git: datasets, checkpoints, logs and evaluation outputs

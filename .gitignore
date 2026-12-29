@@ -26,3 +26,6 @@ __pycache__/
 .env
 *.env
 .DS_Store
+
+# Submission copy of the report (cover page with names and CMS IDs); the public copy is reports/technical_report.pdf
+reports/CS417_Semester_Project_Final_Report.pdf
