@@ -123,3 +123,10 @@ Training reads a mix with `urdu_llm.data.mix.MixedBlockDataset(mix_dir)`. Perple
 
 - **CC-100 spare volume** (`data/raw/cc100_ur`, 2.25B tokens) is not used. The main mix needs only 58% of the cleaned Urdu pool. If it is ever added, it must go through the same decontamination: about 880 A1 val and 870 test docs have copies in it.
 - **Decontaminating the SFT and LLM-judge prompts** against the CPT corpus will happen when those sets exist.
+
+## Conventions
+
+- **Never edit `data/raw/`.** Each later stage writes a new folder plus a `manifest.json` (inputs, counts, checksums, seed).
+- **Seed 417 everywhere**.
+- **Measure token counts and mix ratios with the Qwen2.5 tokenizer.** Store token IDs as `uint32`, because Qwen's vocabulary (151k) overflows `uint16`.
+- **Use the same `normalize()`** (`src/urdu_llm/data/normalize.py`) on training data, eval sets, SFT data and demo input.
